@@ -1284,6 +1284,7 @@
         review: g.missedWords,
         reviewTitle: '📕 とおしてしまった たんご',
         points: points,
+        back: g.weakMode ? 'weak' : 'gsetup',
         actions: [
           { text: 'もういちど', cls: 'btn terra', fn: function () { replayGame(g); } },
           g.missedWords.length ? { text: '🃏 カードで おぼえる', cls: 'btn navy', fn: function () { startCards(uniqueWords(g.missedWords), 'とおした たんご', null); } } : null,
@@ -1311,7 +1312,9 @@
   /* =================================================================
    *  9. けっか
    * ================================================================= */
+  var resultBack = 'title';
   function showResult(r) {
+    resultBack = r.back || 'title';
     show('result');
     $('r-title').textContent = r.title;
     var rank = $('r-rank');
@@ -1619,6 +1622,7 @@
       review: missed,
       reviewTitle: '📕 もういちど おぼえよう',
       points: points,
+      back: 'cards',
       actions: [
         { text: 'もういちど', cls: 'btn terra', fn: function () { startCards(c.words, c.label, c.deckId); } },
         { text: '☄️ ゲームで ちょうせん', cls: 'btn navy', fn: function () {
@@ -1836,6 +1840,7 @@
         show(act);
       }
       else if (act === 'title' || act === 'gsetup' || act === 'cards' || act === 'weak') show(act);
+      else if (act === 'result-back') show(resultBack);
       else if (act === 'game-start') startGameFromPrefs();
       else if (act === 'quit-game') quitGame();
       else if (act === 'quit-card') quitCards();

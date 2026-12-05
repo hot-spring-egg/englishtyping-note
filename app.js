@@ -233,7 +233,7 @@
       keys: {},          // キー → [せいかい, まちがい]
       decks: {},         // カードの たばごとの きろく
       catVer: 2,         // カテゴリーの わけかた（2 … 13こに まとめた）
-      prefs: { hint: 'on', speed: 'slow', cat: 'all', dir: 'en', order: 'seq' },
+      prefs: { mode: 'normal', hint: 'on', speed: 'slow', cat: 'all', dir: 'en', order: 'seq' },
       settings: { sound: true, voice: true, autoSay: true, kb: true }
     };
   }
@@ -419,7 +419,7 @@
    * ================================================================= */
   function renderTitle() {
     var best = 0;
-    Object.keys(save.best).forEach(function (k) { if (k.indexOf('en-') === 0) best = Math.max(best, save.best[k] || 0); });
+    Object.keys(save.best).forEach(function (k) { if (k.indexOf('en-') === 0 || k.indexOf('sd-') === 0) best = Math.max(best, save.best[k] || 0); });
     $('badge-best').textContent = 'さいこう ' + best + 'てん';
     var kn = knownCount();
     $('badge-known').textContent = 'おぼえた ' + kn + ' / ' + WORDS.length;
@@ -438,6 +438,16 @@
     normal: { travel: 7.5, gap: 0.75, label: 'ふつう' },
     fast:   { travel: 5.5, gap: 0.55, label: 'はやい' }
   };
+  // ボスの しゅるい（n … たんごの かず、travel … ちかづく おそさ、back … 1つ くだいたとき うしろへ とぶ ぶん）
+  var BOSS_TYPES = {
+    normal: { name: '👾 ボス', n: 3, travel: 1.5, back: 0.35 },
+    speed:  { name: '⚡ スピードボス', n: 3, travel: 0.95, back: 0.3 },
+    zigzag: { name: '🌀 ジグザグボス', n: 3, travel: 1.5, back: 0.35 },
+    armor:  { name: '🛡️ ヨロイボス', n: 4, travel: 1.35, back: 0.2 },
+    clone:  { name: '👥 ぶんしんボス', n: 3, travel: 1.6, back: 0 }
+  };
+  var SD_BOSS_EVERY = 10;      // サドンデス：10たんごごとに ボス
+  var SD_LIVES = 3;            // サドンデス：3かい ミスで おわり
   var ROUND_WORDS = 20;        // 1かいで でる たんご（ボスの 3つを ふくむ）
   var BOSS_WORDS = 3;
 
@@ -483,11 +493,13 @@
     });
     if (poolFor(p.cat).length < 3) p.cat = 'all';
     $('g-range-info').textContent = '（' + catLabel(p.cat) + '）';
-    [['g-hint', 'hint'], ['g-speed', 'speed']].forEach(function (pair) {
+    [['g-mode', 'mode'], ['g-hint', 'hint'], ['g-speed', 'speed']].forEach(function (pair) {
       Array.prototype.forEach.call($(pair[0]).children, function (b) { b.classList.toggle('on', b.dataset[pair[1]] === p[pair[1]]); });
     });
-    $('g-bests').textContent = '🏆 さいこう … ' + ['slow', 'normal', 'fast'].map(function (s) {
-      return SPEEDS[s].label + ' ' + (save.best['en-' + s] || 0) + 'てん';
+    var sd = p.mode === 'sudden';
+    $('g-mode-note').hidden = !sd;
+    $('g-bests').textContent = '🏆 ' + (sd ? 'サドンデスの ' : '') + 'さいこう … ' + ['slow', 'normal', 'fast'].map(function (s) {
+      return SPEEDS[s].label + ' ' + (sd ? (save.best['sdw-' + s] || 0) + 'たんご' : (save.best['en-' + s] || 0) + 'てん');
     }).join('　');
   }
 
@@ -509,8 +521,32 @@
     for (var i = 0; i < ROUND_WORDS - BOSS_WORDS; i++) {
       specs.push({ words: [words[i]], kind: Math.random() < 0.15 ? 'gold' : 'normal' });
     }
-    specs.push({ words: words.slice(ROUND_WORDS - BOSS_WORDS), kind: 'boss' });
+    specs.push({ words: words.slice(ROUND_WORDS - BOSS_WORDS), kind: 'boss', variant: 'normal' });
     return specs;
+  }
+
+  /* ---------- サドンデス：たんごと ボスを つぎつぎに よういする ---------- */
+  function sdPick(short) {
+    if (!G.src.length) G.src = shuffle(G.pool);
+    if (short) {   // スピードボスは みじかい たんご
+      for (var i = 0; i < G.src.length; i++) if (mainKeys(G.src[i]).length <= 5) return G.src.splice(i, 1)[0];
+    }
+    return G.src.shift();
+  }
+  function sdRefill() {
+    while (G.queue.length < 3) {
+      if (G.sdUntilBoss <= 0) {
+        if (!G.bossCycle.length) G.bossCycle = shuffle(['speed', 'zigzag', 'armor', 'clone', 'normal']);
+        var v = G.bossCycle.shift(), t = BOSS_TYPES[v], words = [];
+        for (var i = 0; i < t.n; i++) words.push(sdPick(v === 'speed'));
+        if (v === 'clone') words.forEach(function (w, j) { G.queue.push({ words: [w], kind: 'boss', variant: 'clone', clone: j }); });
+        else G.queue.push({ words: words, kind: 'boss', variant: v });
+        G.sdUntilBoss = SD_BOSS_EVERY;
+      } else {
+        G.queue.push({ words: [sdPick(false)], kind: Math.random() < 0.15 ? 'gold' : 'normal' });
+        G.sdUntilBoss--;
+      }
+    }
   }
 
   var countingDown = false;
@@ -520,15 +556,18 @@
     show('game');
     Array.prototype.forEach.call(fieldEl.querySelectorAll('.block, .floaty, .learn, .banner'), function (e) { e.remove(); });
     fieldEl.classList.remove('fever');
+    var sudden = opts.mode === 'sudden' && !opts.weakMode;
     var g = G = {
       hint: opts.hint === 'on', speedKey: opts.speed, sp: SPEEDS[opts.speed], label: opts.label,
-      weakMode: !!opts.weakMode, catKey: opts.catKey,
-      queue: buildRound(opts.pool), blocks: [], fx: [], beams: [], cracks: [],
-      total: ROUND_WORDS, processed: 0, smashed: 0, hearts: 3,
+      weakMode: !!opts.weakMode, catKey: opts.catKey, sudden: sudden,
+      queue: sudden ? [] : buildRound(opts.pool), blocks: [], fx: [], beams: [], cracks: [],
+      pool: opts.pool, src: [], sdUntilBoss: SD_BOSS_EVERY, bossCycle: ['normal'], bossKills: 0, lastMissT: -9, cloneGroup: null,
+      total: sudden ? 0 : ROUND_WORDS, processed: 0, smashed: 0, hearts: sudden ? SD_LIVES : 3,
       score: 0, combo: 0, maxCombo: 0, okKeys: 0, missKeys: 0, missBy: {},
       missedWords: [], level: 1, spawnIn: 0.4, running: false, time: 0, target: null,
       scroll: 0, aim: 0, muzzle: 0, flashA: 0, hurtA: 0, dangerA: 0, danger: false
     };
+    if (sudden) sdRefill();
     makeScenery(g);
     measureField();
     updateHud();
@@ -604,53 +643,62 @@
 
   function levelParams() {
     var lv = G.level;
-    return { speedMul: 1 - 0.06 * (lv - 1), gap: G.sp.gap * (1 - 0.1 * (lv - 1)), maxActive: lv >= 3 ? 2 : 1 };
+    return { speedMul: Math.max(0.5, 1 - 0.06 * (lv - 1)), gap: G.sp.gap * Math.max(0.5, 1 - 0.1 * (lv - 1)), maxActive: lv >= 3 ? 2 : 1 };
   }
 
   function sizeBlock(b) {
     b.w = b.el.offsetWidth; b.h = b.el.offsetHeight;
-    b.near = Math.min(b.kind === 'boss' ? 1.45 : 1.3, G.w * 0.62 / b.w, G.h * 0.6 / b.h);
+    b.near = Math.min(b.variant === 'armor' ? 1.6 : b.kind === 'boss' ? 1.45 : 1.3, G.w * 0.62 / b.w, G.h * 0.6 / b.h);
   }
   function travelTime(b) {
     var len = b.ans.primary().length();
     var t = G.sp.travel * levelParams().speedMul * Math.max(0.85, Math.min(1.6, 0.65 + len * 0.07));
     if (!G.hint) t *= 1.25;
-    if (b.kind === 'boss') t *= 1.5;
+    if (b.kind === 'boss') t *= BOSS_TYPES[b.variant].travel * (1 + 0.12 * (b.spec.clone || 0));
     return t;
   }
 
-  function spawnBlock() {
+  // ぶんしんボス：3つ いっしょに でてくる
+  function spawnClones() {
+    var lats = shuffle([-0.72, 0, 0.72]), i = 0;
+    G.cloneGroup = { left: 0, failed: false };
+    while (G.queue.length && G.queue[0].variant === 'clone' && i < 3) { G.cloneGroup.left++; spawnBlock({ lat: lats[i], quiet: i > 0 }); i++; }
+  }
+  function spawnBlock(opt) {
+    opt = opt || {};
     if (fieldEl.clientHeight !== G.h || fieldEl.clientWidth !== G.w) measureField();
     var spec = G.queue.shift();
-    var b = { spec: spec, wi: 0, kind: spec.kind, alive: true, p: 0, seed: Math.random() * 6 };
+    var b = { spec: spec, wi: 0, kind: spec.kind, variant: spec.variant || 'normal', alive: true, p: 0, seed: Math.random() * 6 };
     b.word = spec.words[0];
     b.ans = makeAnswer(b.word);
     b.hintShown = G.hint;
     var el = document.createElement('div');
-    el.className = 'block' + (b.kind !== 'normal' ? ' ' + b.kind : '');
+    el.className = 'block' + (b.kind !== 'normal' ? ' ' + b.kind : '') + (b.kind === 'boss' ? ' v-' + b.variant : '');
     el.innerHTML = '<svg class="cracks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
       '<path class="c1" d="M52 0 L46 22 L56 36 L48 54"/>' +
       '<path class="c2" d="M0 58 L18 52 L30 64 L44 58 M100 30 L83 38 L76 52 L63 50"/>' +
       '<path class="c3" d="M48 54 L40 74 L47 100 M63 50 L72 70 L65 90 M30 64 L23 86"/></svg>' +
-      (b.kind === 'gold' ? '<span class="tag">✨ 2ばい</span>' : b.kind === 'boss' ? '<span class="tag">👾 ボス</span>' : '') +
-      '<div class="word"></div><div class="yomi"></div>' + (b.kind === 'boss' ? '<div class="hp"></div>' : '');
+      (b.kind === 'gold' ? '<span class="tag">✨ 2ばい</span>' : b.kind === 'boss' ? '<span class="tag">' + BOSS_TYPES[b.variant].name + '</span>' : '') +
+      '<div class="word"></div><div class="yomi"></div>' + (b.kind === 'boss' && b.spec.words.length > 1 ? '<div class="hp"></div>' : '');
     b.el = el;
     fieldEl.insertBefore(el, fxCv);
     fillBlock(b);
     sizeBlock(b);
     // ほかの ブロックと はんたいがわから くる
     var other = G.blocks.filter(function (o) { return o.alive; })[0];
-    if (b.kind === 'boss') b.lat = 0;
+    if (opt.lat != null) b.lat = opt.lat;
+    else if (b.kind === 'boss') b.lat = 0;
     else if (other) b.lat = (other.lat > 0 ? -1 : 1) * (0.45 + Math.random() * 0.4);
     else b.lat = (Math.random() * 2 - 1) * 0.6;
     b.travel = travelTime(b);
     G.blocks.push(b);
     placeBlock(b);
-    if (b.kind === 'boss') { banner('⚠ ボス せっきん！', false); SFX.boss(); }
+    if (b.kind === 'boss' && !opt.quiet) { banner('⚠ ' + BOSS_TYPES[b.variant].name.replace(/^\S+ /, '') + ' せっきん！', false); SFX.boss(); }
   }
 
   // ふかさ p（0 … とおく、1 … めのまえ）から がめんの いち・おおきさを きめる
   function placeBlock(b) {
+    if (b.variant === 'zigzag') b.lat = 0.72 * Math.sin(G.time * 1.7 + b.seed);   // ジグザグボスは ひだり・みぎに ゆれる
     var p = Math.min(1, b.p);
     var k = K_FAR + (1 - K_FAR) * (0.35 * p + 0.65 * p * p * p);   // さいごに ぐっと ちかづく
     var s = b.near * k;
@@ -670,8 +718,8 @@
   function fillBlock(b) {
     b.el.querySelector('.word').textContent = jaShort(b.word);   // せまってくるのは 和訳
     renderBlockYomi(b);
-    if (b.kind === 'boss') {
-      var hp = b.el.querySelector('.hp');
+    var hp = b.el.querySelector('.hp');
+    if (hp) {
       hp.innerHTML = '';
       for (var i = 0; i < b.spec.words.length; i++) {
         var s = document.createElement('i');
@@ -735,11 +783,12 @@
 
     // あたらしい ブロック
     var alive = G.blocks.filter(function (b) { return b.alive; });
+    if (G.sudden) sdRefill();
     if (G.queue.length) {
       var nextBoss = G.queue[0].kind === 'boss';
       if (!alive.length) {
         G.spawnIn -= dt;
-        if (G.spawnIn <= 0) spawnBlock();
+        if (G.spawnIn <= 0) { if (G.queue[0].variant === 'clone') spawnClones(); else spawnBlock(); }
       } else if (!nextBoss && alive.length < lp.maxActive && alive[alive.length - 1].p > 0.5) {
         spawnBlock();
       }
@@ -839,6 +888,12 @@
       b.missed = true;
       if (G.combo) setCombo(0);
       SFX.miss();
+      if (G.sudden && G.time - G.lastMissT > 0.5) {   // サドンデス：まちがえた キーも ミス 1かい（つづけて おしても 1かい）
+        G.lastMissT = G.time;
+        G.hearts = Math.max(0, G.hearts - 1);
+        G.hurtA = Math.max(G.hurtA, 0.55);
+        shake();
+      }
       Dock.flash(k, 'wrong', 300);
       b.el.classList.remove('miss'); void b.el.offsetWidth; b.el.classList.add('miss');
       if (!b.hintShown) {   // ヒントなし：まちがえたら こたえを みせる（とくてんは ふつうに なる）
@@ -888,7 +943,7 @@
       b.hintShown = G.hint;
       SFX.smash();
       explode(b.sx, b.sy, b.s, b.kind, false);
-      b.p = Math.max(0, b.p - 0.35);
+      b.p = Math.max(0, b.p - BOSS_TYPES[b.variant].back);
       b.el.dataset.crack = b.wi;
       fillBlock(b);
       sizeBlock(b);
@@ -902,7 +957,7 @@
       SFX.smash(); SFX.boom(b.kind === 'boss');
       explode(b.sx, b.sy, b.s, b.kind, b.kind === 'boss');
       b.el.remove();
-      if (b.kind === 'boss') banner('👾 ボス げきは！', true);
+      if (b.kind === 'boss') bossDone(b, true);
       G.target = null;
       setTarget(currentTarget());
       if (!G.blocks.some(function (o) { return o.alive; })) G.spawnIn = levelParams().gap;
@@ -911,10 +966,24 @@
     updateHud();
   }
 
+  // ボスを たおした／にがした（ぶんしんボスは 3つ ぜんぶ たおして げきは）
+  function bossDone(b, won) {
+    if (b.variant === 'clone' && G.cloneGroup) {
+      var cg = G.cloneGroup;
+      cg.left--;
+      if (!won) cg.failed = true;
+      if (cg.left > 0) return;
+      G.cloneGroup = null;
+      won = !cg.failed;
+    }
+    if (won) { G.bossKills++; banner(BOSS_TYPES[b.variant].name.replace(/^\S+ /, '') + ' げきは！', true); }
+  }
+
   // めのまえまで きて しまった
   function blockPass(b) {
     b.alive = false;
-    var dmg = b.kind === 'boss' ? 2 : 1;
+    var dmg = G.sudden ? 1 : b.kind === 'boss' ? 2 : 1;
+    if (b.kind === 'boss') bossDone(b, false);
     G.hearts = Math.max(0, G.hearts - dmg);
     var rest = b.spec.words.slice(b.wi);
     G.processed += rest.length;
@@ -1233,7 +1302,7 @@
   function shake() { fieldEl.classList.remove('shake'); void fieldEl.offsetWidth; fieldEl.classList.add('shake'); }
 
   function updateHud() {
-    var lv = Math.min(4, 1 + Math.floor(G.processed / 5));
+    var lv = G.sudden ? Math.min(12, 1 + Math.floor(G.processed / 8)) : Math.min(4, 1 + Math.floor(G.processed / 5));
     if (lv !== G.level) { G.level = lv; if (lv > 1) banner('レベル ' + lv + '！', true); }
     var sig = [G.hearts, G.processed, G.combo, G.score].join(',');
     if (sig === G.hudSig) return;
@@ -1241,7 +1310,7 @@
     var h = '';
     for (var i = 0; i < 3; i++) h += i < G.hearts ? '❤️' : '🤍';
     $('g-hearts').textContent = h;
-    $('g-left').textContent = 'のこり ' + (G.total - G.processed);
+    $('g-left').textContent = G.sudden ? '💀 ' + G.smashed + 'たんご' : 'のこり ' + (G.total - G.processed);
     var c = $('g-combo');
     c.textContent = '🔥 ' + G.combo;
     var m = feverMult(G.combo);
@@ -1254,6 +1323,7 @@
     fieldEl.classList.remove('danger');
     Dock.setTarget(null);
     var g = G;
+    if (g.sudden) { endSudden(g); return; }
     var bestKey = 'en-' + g.speedKey;
     var best = save.best[bestKey] || 0;
     var newRecord = g.score > best;
@@ -1293,20 +1363,63 @@
       });
     }, cleared ? 700 : 900);
   }
+  function endSudden(g) {
+    var kScore = 'sd-' + g.speedKey, kWords = 'sdw-' + g.speedKey;
+    var newScore = g.score > (save.best[kScore] || 0), newWords = g.smashed > (save.best[kWords] || 0);
+    if (newScore) save.best[kScore] = g.score;
+    if (newWords) save.best[kWords] = g.smashed;
+    persist();
+    var acc = g.okKeys / Math.max(1, g.okKeys + g.missKeys);
+    var rank = g.smashed >= 50 ? 'S' : g.smashed >= 30 ? 'A' : g.smashed >= 15 ? 'B' : 'C';
+    // おんたまドリルの ポイント：くだいた たんごの かず（1かい さいだい 30）
+    var points = Math.min(30, g.smashed);
+    addPortalScore(points);
+    var mins = Math.max(0.1, g.time / 60);
+    var sec = Math.round(g.time);
+    var rec = '<span class="newrec">しんきろく！</span>';
+    setTimeout(function () {
+      if (G !== g) return;
+      G = null;
+      showResult({
+        title: '💀 サドンデス しゅうりょう！',
+        rank: rank,
+        msg: rank === 'S' ? 'でんせつの ブレイカーだ！ すごすぎる！' : rank === 'A' ? 'すごい！ ボスも どんどん たおせたね！' : rank === 'B' ? 'いいね！ つぎは 30たんごを めざそう' : 'まずは 15たんごを めざそう！',
+        stats: [
+          ['スコア', g.score + ' てん' + (newScore && g.score > 0 ? rec : '')],
+          ['くだいた たんご', g.smashed + ' たんご' + (newWords && g.smashed > 0 ? rec : '')],
+          ['たおした ボス', g.bossKills + ' たい'],
+          ['つづいた じかん', Math.floor(sec / 60) + 'ふん ' + (sec % 60) + 'びょう'],
+          ['キーの せいかく さ', Math.round(acc * 100) + '%（ミス ' + g.missKeys + '）'],
+          ['さいだい れんぞく', g.maxCombo + ' たんご'],
+          ['はやさ', '1ぷんに ' + Math.round(g.okKeys / mins) + ' キー']
+        ],
+        weak: g.missBy,
+        review: g.missedWords,
+        reviewTitle: '📕 とおしてしまった たんご',
+        points: points,
+        back: 'gsetup',
+        actions: [
+          { text: 'もういちど', cls: 'btn terra', fn: function () { replayGame(g); } },
+          g.missedWords.length ? { text: '🃏 カードで おぼえる', cls: 'btn navy', fn: function () { startCards(uniqueWords(g.missedWords), 'とおした たんご', null); } } : null,
+          { text: 'せっていを かえる', cls: 'linkish', fn: function () { show('gsetup'); } }
+        ]
+      });
+    }, 900);
+  }
   function uniqueWords(list) {
     var seen = {};
     return list.filter(function (w) { if (seen[w.id]) return false; seen[w.id] = 1; return true; });
   }
   function replayGame(g) {
     if (g.weakMode) startWeakGame();
-    else startGame({ pool: poolFor(g.catKey), label: g.label, hint: g.hint ? 'on' : 'off', speed: g.speedKey, catKey: g.catKey });
+    else startGame({ pool: poolFor(g.catKey), label: g.label, hint: g.hint ? 'on' : 'off', speed: g.speedKey, catKey: g.catKey, mode: g.sudden ? 'sudden' : 'normal' });
   }
   function startGameFromPrefs() {
     var p = save.prefs;
     var pool = poolFor(p.cat);
     if (pool.length < 3) { p.cat = 'all'; pool = WORDS; }
     persist();
-    startGame({ pool: pool, label: catLabel(p.cat), hint: p.hint, speed: p.speed, catKey: p.cat });
+    startGame({ pool: pool, label: catLabel(p.cat), hint: p.hint, speed: p.speed, catKey: p.cat, mode: p.mode });
   }
 
   /* =================================================================
@@ -1850,6 +1963,7 @@
     }
     var p = save.prefs, t;
     if ((t = e.target.closest('[data-cat]'))) { p.cat = t.dataset.cat; persist(); renderGameSetup(); }
+    else if ((t = e.target.closest('[data-mode]'))) { p.mode = t.dataset.mode; persist(); renderGameSetup(); }
     else if ((t = e.target.closest('[data-hint]'))) { p.hint = t.dataset.hint; persist(); renderGameSetup(); }
     else if ((t = e.target.closest('[data-speed]'))) { p.speed = t.dataset.speed; persist(); renderGameSetup(); }
     else if ((t = e.target.closest('[data-dir]'))) { p.dir = t.dataset.dir; persist(); renderCards(); }
@@ -1857,7 +1971,7 @@
   });
 
   // テスト用（ブラウザの コンソールから よびだせる）
-  window.__ETN = { makeAnswer: makeAnswer, WORDS: WORDS, CATS: CATS, Task: Task };
+  window.__ETN = { makeAnswer: makeAnswer, WORDS: WORDS, CATS: CATS, Task: Task, game: function () { return G; } };
 
   if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
     $('touch-notice').hidden = false;

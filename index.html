@@ -15,8 +15,8 @@
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 
   <!-- ファイルを なおしたら ?v= を かえる（ふるい app.js が キャッシュに のこって くみあわせが くるわないように） -->
-  <script src="./ontamaScore.js?v=20261207b"></script>
-  <script src="./words.js?v=20261207b"></script>
+  <script src="./ontamaScore.js?v=20261208a"></script>
+  <script src="./words.js?v=20261208a"></script>
 
   <style>
     /* =================================================================
@@ -229,6 +229,8 @@
     .chip.on { border-color: var(--terracotta); background: #fdeee9; color: #b4512f; }
     .chip.special { border-style: dashed; }
     .chip:disabled { opacity: .45; cursor: not-allowed; }
+    .modenote { margin: 8px 2px 0; font-size: .78rem; font-weight: 700; color: #8e3b5d; line-height: 1.6; }
+    .modenote[hidden] { display: none; }
     .bests { text-align: center; font-size: .85rem; color: #6b7280; font-weight: 700; margin-top: 10px; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; }
     .actions .btn { flex: 1 1 200px; max-width: 300px; }
@@ -324,6 +326,16 @@
     }
     .block.boss .word { font-size: clamp(1.4rem, 3.8vw, 2.4rem); }
     .block.boss .tag { background: #ffd1dc; color: #8e3b5d; font-size: .8rem; }
+    /* ボスの しゅるい */
+    .block.boss.v-speed { background: linear-gradient(160deg, #f6c453, #e07a2f 55%, #a9461f); border-color: #fff1c9; }
+    .block.boss.v-speed .tag { background: #fff1c9; color: #a9461f; }
+    .block.boss.v-zigzag { background: linear-gradient(160deg, #5fc3b4, #2f8f8a 55%, #1f5f6b); border-color: #c9f2ea; }
+    .block.boss.v-zigzag .tag { background: #c9f2ea; color: #1f5f6b; }
+    .block.boss.v-armor { background: linear-gradient(160deg, #a9b4c6, #6b7891 55%, #46506a); border: 5px solid #e3e8f0; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 0 0 3px rgba(255,255,255,.35), inset 0 -6px 0 rgba(0,0,0,.25); }
+    .block.boss.v-armor .tag { background: #e3e8f0; color: #46506a; }
+    .block.boss.v-clone { background: linear-gradient(160deg, #a78bd4, #7059a8 55%, #4b3a7a); border-color: #e4d8ff; }
+    .block.boss.v-clone .tag { background: #e4d8ff; color: #4b3a7a; }
+    .block.boss.v-clone .word { font-size: clamp(1.2rem, 3.2vw, 2rem); }
     .block .hp { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
     .block .hp i { width: 16px; height: 6px; border-radius: 3px; background: #ffd1dc; }
     .block .hp i.off { background: rgba(255,255,255,.2); }
@@ -658,18 +670,27 @@
         <small>🔥 ノーミスで 5れんぞく → フィーバー×2、10れんぞく → ×3 ／ ✨きんの ブロックは 2ばい ／ さいごは 3つの たんごで たおす <b>ボス</b>！</small></p>
 
       <div class="group">
-        <div class="label">① たんごの はんい <small id="g-range-info"></small></div>
+        <div class="label">① モード</div>
+        <div class="opts" id="g-mode">
+          <button class="opt" type="button" data-mode="normal">🛡️ ノーマル<small>20たんご ＋ さいごに ボス</small></button>
+          <button class="opt" type="button" data-mode="sudden">💀 サドンデス<small>ミス 3かいまで ずっと つづく。10たんごごとに いろんな ボス！</small></button>
+        </div>
+        <p class="modenote" id="g-mode-note">💀 まちがえた キー・とおした たんご、どちらも ミス 1かい（❤️が 1つ へる）。だんだん はやく なるよ。<br>
+          ボス：👾ボス ／ ⚡スピード（はやい） ／ 🌀ジグザグ（ゆれる） ／ 🛡️ヨロイ（4たんご） ／ 👥ぶんしん（3たい どうじ）</p>
+      </div>
+      <div class="group">
+        <div class="label">② たんごの はんい <small id="g-range-info"></small></div>
         <div class="tiles" id="g-cats"></div>
       </div>
       <div class="group">
-        <div class="label">② ヒント</div>
+        <div class="label">③ ヒント</div>
         <div class="opts" id="g-hint">
           <button class="opt" type="button" data-hint="on">💡 ヒントあり<small>つづりが でる（year）</small></button>
           <button class="opt" type="button" data-hint="off">🔥 ヒントなし<small>もじの かずだけ（_ _ _ _）。とくてん 2ばい！</small></button>
         </div>
       </div>
       <div class="group">
-        <div class="label">③ スピード</div>
+        <div class="label">④ スピード</div>
         <div class="opts" id="g-speed">
           <button class="opt" type="button" data-speed="slow">🐢 ゆっくり</button>
           <button class="opt" type="button" data-speed="normal">🐇 ふつう</button>
@@ -833,6 +854,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261207b"></script>
+  <script src="./app.js?v=20261208a"></script>
 </body>
 </html>

@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>エイタンノート</title>
+  <meta name="description" content="小学校で ならう 英単語 700語を、タイピングゲームと 単語カードで おぼえる おんたまドリルの 英語アプリ。せまってくる 英単語の いみを ローマ字で うって くだこう！">
+  <meta name="theme-color" content="#3D405B">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="./favicon.png">
+  <link rel="apple-touch-icon" href="./favicon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <script src="./ontamaScore.js"></script>
+  <script src="./words.js"></script>
+
+  <style>
+    /* =================================================================
+     *  エイタンノート — スタイル
+     *  おんたまドリルの ほかのノート（タイピングノート など）と おなじ
+     *  「コルクボード ＋ 紙のノート ＋ マスキングテープ ＋ 押しピン」の 見た目。
+     *  ゲームの フィールドだけは 高学年むけに 夜空（うちゅう）の いろに する。
+     * ================================================================= */
+    :root {
+      --terracotta: #E07A5F;
+      --sage:       #81B29A;
+      --mustard:    #F2CC8F;
+      --navy:       #3D405B;
+      --paper:      #F4F1DE;
+
+      /* ゆびの いろ（strong＝めだつ色 / pale＝キーの地の色）… タイピングノートと おなじ */
+      --f5: #E07A5F; --f5p: #F8D5CA;
+      --f4: #E3A93F; --f4p: #F9E5BD;
+      --f3: #6FA88A; --f3p: #D3E8DC;
+      --f2: #6C8EBF; --f2p: #D5E0F1;
+      --f1: #A68BB8; --f1p: #E7DDEF;
+
+      --k: clamp(20px, min(5.6vw, 5vh), 44px);   /* キー 1こ の 大きさ */
+    }
+
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
+      font-weight: 500;
+      color: var(--navy);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #d0a57b;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.15'/%3E%3C/svg%3E");
+    }
+    button { font-family: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    .en { font-family: 'M PLUS Rounded 1c', 'Arial Rounded MT Bold', 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; }
+
+    .paper {
+      position: relative;
+      background-color: var(--paper);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+      border: 1px solid #fff;
+      border-radius: 3px;
+      box-shadow: 0 10px 22px rgba(0,0,0,.18);
+    }
+    .tape {
+      position: absolute; top: -12px; left: 50%; z-index: 3;
+      width: 96px; height: 28px;
+      transform: translateX(-50%) rotate(-2deg);
+      background: rgba(129,178,154,.65);
+      border-left: 2px dotted rgba(255,255,255,.6);
+      border-right: 2px dotted rgba(255,255,255,.6);
+      box-shadow: 0 1px 2px rgba(0,0,0,.1);
+    }
+    .tape.terra   { background: rgba(224,122,95,.6); transform: translateX(-50%) rotate(3deg); }
+    .tape.mustard { background: rgba(242,204,143,.75); transform: translateX(-50%) rotate(-1deg); }
+    .tape.blue    { background: rgba(108,142,191,.55); transform: translateX(-50%) rotate(2deg); }
+    .pin {
+      position: absolute; top: 10px; left: 50%; z-index: 3;
+      width: 15px; height: 15px; border-radius: 50%;
+      transform: translateX(-50%);
+      background: radial-gradient(circle at 30% 30%, #fca5a5, #E07A5F);
+      box-shadow: 2px 3px 4px rgba(0,0,0,.3), inset -1px -1px 3px rgba(0,0,0,.2);
+    }
+    .pin.blue   { background: radial-gradient(circle at 30% 30%, #93c5fd, #3D405B); }
+    .pin.yellow { background: radial-gradient(circle at 30% 30%, #fde047, #E3A93F); }
+
+    /* ---------- 画面の わく ---------- */
+    .screen {
+      min-height: 100dvh;
+      display: flex; flex-direction: column; align-items: center;
+      padding:
+        calc(env(safe-area-inset-top) + 12px)
+        calc(env(safe-area-inset-right) + 12px)
+        calc(env(safe-area-inset-bottom) + 16px)
+        calc(env(safe-area-inset-left) + 12px);
+    }
+    .topbar {
+      width: 100%; max-width: 1100px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .topbar .mid { flex: 1; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px;
+      background: rgba(255,255,255,.92);
+      border: 1px solid #e5e7eb; border-radius: 999px;
+      font-size: clamp(.85rem, 2.4vw, 1rem); font-weight: 700; color: var(--navy);
+      text-decoration: none; cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,.12);
+      transition: box-shadow .15s, transform .15s;
+      white-space: nowrap;
+    }
+    .pill:hover { box-shadow: 0 4px 10px rgba(0,0,0,.16); }
+    .gear { width: 48px; height: 48px; justify-content: center; padding: 0; font-size: 1.5rem; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px 28px;
+      border: 4px solid #fff; border-radius: 999px;
+      font-size: clamp(1rem, 3vw, 1.25rem); font-weight: 800; color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0,0,0,.18);
+      transition: transform .1s, box-shadow .1s, filter .15s;
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn:active { transform: translateY(3px); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .btn:disabled { filter: grayscale(1); opacity: .5; cursor: not-allowed; }
+    .btn.terra   { background: var(--terracotta); }
+    .btn.sage    { background: var(--sage); }
+    .btn.navy    { background: var(--navy); }
+    .btn.mustard { background: #E3A93F; }
+    .btn.ghost   { background: #fff; color: var(--navy); border-color: #e5e7eb; }
+    .btn:focus-visible, .pill:focus-visible, .menu-card:focus-visible, .chip:focus-visible, .opt:focus-visible, .deck:focus-visible {
+      outline: 3px solid var(--navy); outline-offset: 3px;
+    }
+    .linkish { background: none; border: none; text-decoration: underline; font-size: 1rem; color: #6b7280; cursor: pointer; padding: 6px; }
+
+    /* ---------- タイトル ---------- */
+    .title-wrap { width: 100%; max-width: 860px; display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 6px; }
+    .title-note { padding: 20px clamp(24px, 6vw, 48px) 14px; transform: rotate(-1deg); text-align: center; }
+    .title-note .row { display: flex; align-items: center; gap: 12px; justify-content: center; }
+    .title-note h1 { margin: 0; font-size: clamp(1.55rem, 7vw, 3.1rem); white-space: nowrap; font-weight: 800; letter-spacing: .06em; }
+    .title-note .sub { margin: 2px 0 0; font-size: clamp(.8rem, 2.4vw, 1rem); color: #6b7280; font-weight: 700; letter-spacing: .1em; }
+    .title-note .mascot { width: clamp(52px, 11vw, 76px); height: auto; }
+    .lead {
+      margin: 0; padding: 6px 18px;
+      background: rgba(61,64,91,.85); color: #fff;
+      border-radius: 999px; font-size: clamp(.85rem, 2.6vw, 1.05rem); text-align: center;
+    }
+    .menu { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; margin-top: 6px; }
+    .menu-card {
+      padding: 30px 18px 18px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      text-align: center; cursor: pointer;
+      transition: transform .18s, box-shadow .18s;
+    }
+    .menu-card:nth-child(2) { transform: rotate(1deg); }
+    .menu-card:nth-child(3) { transform: rotate(-.6deg); }
+    .menu-card:hover { transform: translateY(-4px) rotate(0); box-shadow: 0 16px 26px rgba(0,0,0,.2); }
+    .menu-card .emo { font-size: clamp(2.4rem, 7vw, 3.2rem); line-height: 1.1; }
+    .menu-card .name { font-size: clamp(1.1rem, 3.2vw, 1.45rem); font-weight: 800; white-space: nowrap; }
+    .menu-card .sub { font-size: .88rem; color: #6b7280; line-height: 1.5; }
+    .menu-card .badge {
+      margin-top: 6px; padding: 3px 12px; border-radius: 999px;
+      background: #fff; border: 2px solid currentColor; font-size: .82rem; font-weight: 800;
+    }
+    .notice {
+      width: 100%; max-width: 860px;
+      padding: 10px 16px; border-radius: 12px;
+      background: #fff8e6; border: 2px dashed #E3A93F;
+      font-size: .9rem; line-height: 1.6; text-align: center;
+    }
+    .mastery { width: 100%; max-width: 860px; padding: 14px 18px 12px; }
+    .mastery .head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; }
+    .mastery .head b { font-size: 1.4rem; color: var(--terracotta); }
+    .bar { height: 12px; border-radius: 999px; background: #e7e2cb; overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sage), #5b9a7c); border-radius: 999px; transition: width .4s; }
+
+    /* ---------- えらぶ がめん（ゲームの じゅんび・カードの じゅんび） ---------- */
+    .setup { width: 100%; max-width: 900px; padding: 26px clamp(14px, 4vw, 28px) 20px; margin-top: 8px; }
+    .setup h2 { margin: 0 0 4px; text-align: center; font-size: clamp(1.4rem, 5vw, 1.9rem); font-weight: 800; }
+    .setup .desc { margin: 4px 0 10px; text-align: center; line-height: 1.7; font-size: .95rem; }
+    .group { margin: 14px 0 0; }
+    .group > .label { font-weight: 800; font-size: .95rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .group > .label small { color: #6b7280; font-weight: 700; }
+    .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .opt {
+      padding: 10px 8px; border-radius: 14px; cursor: pointer;
+      background: #fff; border: 3px solid #e5e7eb; font-weight: 800; font-size: 1rem; line-height: 1.3;
+    }
+    .opt small { display: block; font-size: .75rem; color: #6b7280; font-weight: 700; margin-top: 2px; }
+    .opt.on { border-color: var(--sage); background: #e9f4ee; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 6px 12px; border-radius: 999px; cursor: pointer;
+      background: #fff; border: 2px solid #e5e7eb; font-weight: 800; font-size: .88rem;
+    }
+    .chip small { color: #9ca3af; font-weight: 700; }
+    .chip.on { border-color: var(--terracotta); background: #fdeee9; color: #b4512f; }
+    .chip.special { border-style: dashed; }
+    .chip:disabled { opacity: .45; cursor: not-allowed; }
+    .bests { text-align: center; font-size: .85rem; color: #6b7280; font-weight: 700; margin-top: 10px; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; }
+    .actions .btn { flex: 1 1 200px; max-width: 300px; }
+    .actions .linkish { flex-basis: 100%; }
+
+    /* ---------- ワードブレイカー ---------- */
+    .g-hud { width: 100%; max-width: 1000px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .g-hud .box { padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.92); font-weight: 800; font-size: clamp(.85rem, 2.4vw, 1.05rem); white-space: nowrap; }
+    .g-hud .mult { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #F2B544; color: #fff; font-size: .85em; animation: pulse2 1s ease-in-out infinite; }
+    @keyframes pulse2 { 50% { transform: scale(1.12); } }
+    @media (max-width: 560px) {
+      .g-hud { gap: 4px; }
+      .g-hud .box { padding: 5px 8px; font-size: .78rem; }
+      .g-hud .pill { padding: 6px 10px; font-size: .8rem; }
+    }
+
+    .field {
+      position: relative; overflow: hidden;
+      width: 100%; max-width: 1000px;
+      flex: 1 1 auto; min-height: 150px;
+      border-radius: 8px;
+      border: 4px solid #fff;
+      box-shadow: 0 10px 22px rgba(0,0,0,.25);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.9) 0 1.5px, transparent 2px),
+        radial-gradient(circle at 38% 70%, rgba(255,255,255,.7) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 63% 22%, rgba(255,255,255,.9) 0 1.5px, transparent 2px),
+        radial-gradient(circle at 85% 62%, rgba(255,255,255,.6) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 75% 35%, rgba(255,255,255,.8) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 48% 40%, rgba(255,255,255,.5) 0 1px, transparent 1.5px),
+        radial-gradient(ellipse at 80% 120%, rgba(129,178,154,.35), transparent 60%),
+        linear-gradient(180deg, #232845, #3D405B 70%, #4b4f72);
+      transition: box-shadow .3s;
+    }
+    .stars-bg {   /* ながれる ほし（スピード感） */
+      position: absolute; inset: 0; pointer-events: none; opacity: .55;
+      background-image:
+        radial-gradient(circle, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle, #cfe3ff 0 1px, transparent 1.5px);
+      background-size: 140px 90px, 230px 150px;
+      background-position: 0 10px, 60px 40px;
+      animation: drift 18s linear infinite;
+    }
+    @keyframes drift { to { background-position: -140px 10px, -170px 40px; } }
+    .field.fever { box-shadow: 0 0 0 4px #F2B544, 0 0 26px 8px rgba(242,181,68,.75); }
+    .field.fever .stars-bg { animation-duration: 6s; opacity: .9; }
+    .field.danger::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      box-shadow: inset 0 0 50px 10px rgba(214,69,69,.55);
+      animation: dangerblink .7s ease-in-out infinite;
+    }
+    @keyframes dangerblink { 50% { opacity: .25; } }
+    .field.shake { animation: fshake .35s; }
+    @keyframes fshake { 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -3px); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(3px, 0); } }
+
+    .base {   /* ひだりの きち（おんたまキャノン） */
+      position: absolute; left: 0; top: 0; bottom: 0; width: 13%; min-width: 64px; z-index: 2;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(90deg, rgba(129,178,154,.45), rgba(129,178,154,0));
+      border-right: 3px dashed rgba(255,255,255,.35);
+    }
+    .base .cannon { position: relative; width: 78%; max-width: 92px; }
+    .base .cannon svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
+    .base.recoil .cannon { animation: recoil .12s; }
+    @keyframes recoil { 50% { transform: translateX(-5px); } }
+    .base.hurt { animation: hurt .5s; }
+    @keyframes hurt { 0%, 100% { background-color: transparent; } 30% { background-color: rgba(214,69,69,.6); } }
+
+    .block {
+      position: absolute; left: 0; top: 0; z-index: 3;
+      min-width: 110px; padding: 10px 16px 8px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #8a8fb0, #5d6288 60%, #4a4e72);
+      border: 3px solid rgba(255,255,255,.55);
+      box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 3px 0 rgba(255,255,255,.25), inset 0 -5px 0 rgba(0,0,0,.18);
+      color: #fff; text-align: center;
+      will-change: transform;
+    }
+    .block .word { font-size: clamp(1.15rem, 3vw, 1.9rem); font-weight: 800; line-height: 1.15; white-space: nowrap; text-shadow: 0 2px 0 rgba(0,0,0,.3); }
+    .block .yomi { font-size: clamp(.75rem, 1.8vw, .95rem); font-weight: 800; color: #ffe7a8; white-space: nowrap; min-height: 1.2em; }
+    .block .yomi .done { color: #9fe0bd; }
+    .block .tag { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 0 8px; border-radius: 999px; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+    .block.gold { background: linear-gradient(160deg, #ffe08a, #e3a93f 60%, #c98f2a); color: #4a3510; }
+    .block.gold .word { text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+    .block.gold .yomi { color: #6b4a12; }
+    .block.gold .tag { background: #fff3c4; color: #9a6a12; }
+    .block.boss {
+      min-width: 160px; padding: 16px 22px 12px;
+      background: linear-gradient(160deg, #c0607a, #8e3b5d 55%, #5e2a4e);
+      border-color: #ffd1dc;
+    }
+    .block.boss .word { font-size: clamp(1.4rem, 3.8vw, 2.4rem); }
+    .block.boss .tag { background: #ffd1dc; color: #8e3b5d; font-size: .8rem; }
+    .block .hp { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
+    .block .hp i { width: 16px; height: 6px; border-radius: 3px; background: #ffd1dc; }
+    .block .hp i.off { background: rgba(255,255,255,.2); }
+    .block.target { border-color: #fff; box-shadow: 0 0 0 4px var(--c, #F2B544), 0 0 22px 4px var(--c, #F2B544), 0 6px 14px rgba(0,0,0,.4); }
+    .block.target::before {   /* ねらいの マーク */
+      content: '▶'; position: absolute; left: -26px; top: 50%; transform: translateY(-50%);
+      color: var(--c, #F2B544); font-size: 1.1rem; animation: aim .6s ease-in-out infinite;
+    }
+    @keyframes aim { 50% { transform: translate(5px, -50%); } }
+    .block.hit { animation: bhit .12s; }
+    @keyframes bhit { 50% { filter: brightness(1.6); } }
+    .block .cracks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .block .cracks path { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .1s; }
+    .block[data-crack="1"] .cracks .c1,
+    .block[data-crack="2"] .cracks .c1, .block[data-crack="2"] .cracks .c2,
+    .block[data-crack="3"] .cracks path { opacity: 1; }
+    .block.miss { animation: bmiss .3s; }
+    @keyframes bmiss { 25% { margin-top: -4px; } 75% { margin-top: 4px; } }
+    .block.enter .word, .block.enter .yomi { animation: enter .35s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes enter { from { transform: scale(.3); opacity: 0; } }
+    .block.dying { opacity: 0; transition: opacity .05s; }
+
+    .bolt {
+      position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none;
+      width: 26px; height: 8px; border-radius: 4px;
+      background: linear-gradient(90deg, rgba(255,255,255,0), #fff 40%, var(--c, #F2B544));
+      box-shadow: 0 0 10px 2px var(--c, #F2B544);
+      animation: bolt .13s linear forwards;
+    }
+    @keyframes bolt { from { transform: translate(var(--x0), var(--y0)) rotate(var(--r)); } to { transform: translate(var(--x1), var(--y1)) rotate(var(--r)); } }
+    .shard { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; will-change: transform, opacity; }
+    .flash { position: absolute; z-index: 4; pointer-events: none; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, #fff, rgba(255,231,168,.8) 40%, rgba(255,231,168,0) 70%); animation: flash .35s ease-out forwards; }
+    @keyframes flash { from { transform: scale(1); opacity: 1; } to { transform: scale(9); opacity: 0; } }
+    .floaty { position: absolute; z-index: 5; font-weight: 800; color: #ffe7a8; font-size: 1.25rem; pointer-events: none; text-shadow: 0 2px 4px rgba(0,0,0,.5); white-space: nowrap; animation: floaty .9s ease-out forwards; }
+    @keyframes floaty { to { transform: translateY(-46px); opacity: 0; } }
+    .learn {   /* くだいた／とおした たんごの こたえ */
+      position: absolute; left: 50%; bottom: 10px; z-index: 6; transform: translateX(-50%);
+      padding: 6px 16px; border-radius: 999px; white-space: nowrap;
+      background: rgba(255,255,255,.95); color: var(--navy); font-weight: 800; font-size: clamp(.9rem, 2.4vw, 1.1rem);
+      box-shadow: 0 4px 10px rgba(0,0,0,.3);
+      animation: learn 1.8s ease-out forwards; pointer-events: none;
+    }
+    .learn.bad { background: #fdecec; color: #b93a3a; }
+    @keyframes learn { 0% { opacity: 0; transform: translate(-50%, 10px); } 12% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+    .banner {
+      position: absolute; left: 0; right: 0; top: 38%; z-index: 7; text-align: center; pointer-events: none;
+      font-size: clamp(1.6rem, 6vw, 3rem); font-weight: 800; color: #fff; letter-spacing: .08em;
+      text-shadow: 0 0 12px rgba(214,69,69,.9), 0 3px 0 rgba(0,0,0,.35);
+      animation: banner 1.6s ease-out forwards;
+    }
+    .banner.good { text-shadow: 0 0 12px rgba(242,181,68,.95), 0 3px 0 rgba(0,0,0,.35); }
+    @keyframes banner { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(.95); } }
+
+    .g-bottom { width: 100%; max-width: 1000px; margin-top: 8px; padding: 8px 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .typebox { display: flex; flex-direction: column; align-items: center; min-height: 3.6em; justify-content: center; }
+    .typebox .q { font-size: clamp(1.1rem, 3.4vw, 1.7rem); font-weight: 800; letter-spacing: .06em; line-height: 1.2; }
+    .typebox .q .done { color: var(--sage); }
+    .typebox .roma { font-size: clamp(1rem, 3vw, 1.5rem); font-weight: 800; letter-spacing: .14em; color: #b9b5a2; min-height: 1.3em; }
+    .typebox .roma .done { color: var(--sage); }
+    .typebox .roma .cur { color: var(--c, var(--navy)); border-bottom: 4px solid var(--c, var(--navy)); }
+    .typebox .roma.miss { animation: shake .3s; }
+    .typebox .hintnote { font-size: .8rem; color: #9ca3af; font-weight: 700; }
+    @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+    .countdown {
+      position: fixed; inset: 0; z-index: 60;
+      display: grid; place-items: center; text-align: center;
+      background: rgba(61,64,91,.45);
+      color: #fff; text-shadow: 0 6px 18px rgba(0,0,0,.35);
+    }
+    .countdown span { display: block; font-size: clamp(6rem, 25vw, 12rem); font-weight: 800; animation: popIn .5s cubic-bezier(.34,1.56,.64,1); }
+    .countdown p { margin: 0; font-size: clamp(1rem, 3vw, 1.4rem); font-weight: 800; }
+    @keyframes popIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* ---------- キーボード（タイピングノートと おなじ ゆびの 色分け） ---------- */
+    .kb-slot { width: 100%; display: flex; justify-content: center; }
+    .kb { position: relative; width: calc(var(--k) * 12.35); max-width: 100%; }
+    .kb-row { display: flex; gap: calc(var(--k) * .1); margin-bottom: calc(var(--k) * .1); }
+    .key {
+      --c: var(--f2); --p: var(--f2p);
+      position: relative; flex: none;
+      width: var(--k); height: var(--k);
+      display: grid; place-items: center;
+      background: var(--p); color: var(--navy);
+      border-radius: calc(var(--k) * .2);
+      border-bottom: calc(var(--k) * .07) solid rgba(0,0,0,.14);
+      font-size: calc(var(--k) * .42); font-weight: 800; line-height: 1;
+      transition: transform .08s, background-color .12s;
+    }
+    .key[data-f="5"] { --c: var(--f5); --p: var(--f5p); }
+    .key[data-f="4"] { --c: var(--f4); --p: var(--f4p); }
+    .key[data-f="3"] { --c: var(--f3); --p: var(--f3p); }
+    .key[data-f="2"] { --c: var(--f2); --p: var(--f2p); }
+    .key[data-f="1"] { --c: var(--f1); --p: var(--f1p); }
+    .key.space { width: calc(var(--k) * 5.4); font-size: calc(var(--k) * .3); }
+    .key.bump::after {
+      content: ''; position: absolute; bottom: 16%; left: 50%;
+      width: 28%; height: 7%; border-radius: 9px;
+      transform: translateX(-50%);
+      background: currentColor; opacity: .75;
+    }
+    .key.dim { opacity: .45; }
+    .key.target {
+      background: var(--c); color: #fff; opacity: 1; z-index: 2;
+      transform: translateY(-3px) scale(1.1);
+      box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c), 0 6px 12px rgba(0,0,0,.25);
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 9px var(--c), 0 6px 12px rgba(0,0,0,.25); } }
+    .key.hit { background: var(--c); color: #fff; transform: translateY(2px) scale(.94); }
+    .key.wrong { background: #D64545 !important; color: #fff !important; animation: shake .3s; }
+    /* にがてキーの ヒートマップ */
+    .kb.heat .key { background: #fff; }
+    .kb.heat .key[data-heat] { background: rgba(214,69,69,calc(var(--h) * .85 + .08)); color: #fff; }
+    .kb.heat .key.weak { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #D64545; }
+
+    .finger-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: .78rem; font-weight: 700; }
+    .finger-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .finger-legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+
+    /* ---------- けっか ---------- */
+    .result-card { width: 100%; max-width: 640px; padding: 26px clamp(16px, 5vw, 32px) 18px; text-align: center; margin-top: 10px; }
+    .result-card h2 { margin: 0 0 6px; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 800; border-bottom: 3px solid var(--sage); display: inline-block; padding-bottom: 2px; }
+    .rank { font-size: clamp(4rem, min(16vw, 13vh), 6.5rem); font-weight: 800; line-height: 1.1; height: 1.15em; margin: 4px 0 0; color: #d5d0bd; }
+    .rank.pop { animation: popIn .6s cubic-bezier(.34,1.56,.64,1); }
+    .rank[data-r="S"] { color: #E3A93F; text-shadow: 0 4px 0 #b9812a; }
+    .rank[data-r="A"] { color: var(--terracotta); text-shadow: 0 4px 0 #b55a43; }
+    .rank[data-r="B"] { color: var(--sage); text-shadow: 0 4px 0 #5b8e74; }
+    .rank[data-r="C"] { color: #6C8EBF; text-shadow: 0 4px 0 #4f6e9b; }
+    .rank.emoji { color: inherit; text-shadow: none; }
+    .msg { font-size: clamp(1.05rem, 3.5vw, 1.3rem); font-weight: 800; color: var(--sage); margin: 4px 0 12px; min-height: 1.4em; }
+    .stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; text-align: left; max-width: 380px; margin: 0 auto; font-size: 1rem; }
+    .stats dt { color: #6b7280; font-weight: 700; }
+    .stats dd { margin: 0; font-weight: 800; text-align: right; }
+    .newrec { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: var(--terracotta); color: #fff; font-size: .72rem; vertical-align: middle; }
+    .weak { margin: 12px 0 0; font-size: .92rem; }
+    .wk { display: inline-grid; place-items: center; min-width: 34px; height: 34px; margin: 0 3px; padding: 0 6px; border-radius: 8px; color: #fff; font-weight: 800; }
+    .review { margin: 14px auto 0; max-width: 440px; text-align: left; }
+    .review h3 { margin: 0 0 6px; font-size: .95rem; text-align: center; }
+    .review ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 210px; overflow-y: auto; }
+    .review li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #fff; border: 2px solid #ece7d3; }
+    .review li .e { font-weight: 800; font-size: 1.05rem; }
+    .review li .j { flex: 1; color: #555; font-size: .9rem; }
+    .say { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #e5e7eb; background: #fff; cursor: pointer; font-size: 1rem; display: grid; place-items: center; }
+    .points {
+      display: inline-block; margin: 14px 0 4px; padding: 8px 18px;
+      border-radius: 14px; background: #fff; border: 3px solid var(--mustard);
+      font-weight: 800; font-size: 1.05rem;
+    }
+    .points b { color: var(--terracotta); font-size: 1.3em; }
+    .confetti { position: fixed; top: -20px; z-index: 70; width: 10px; height: 14px; border-radius: 2px; pointer-events: none; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+    /* ---------- たんごカード ---------- */
+    .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+    .deck {
+      display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 12px;
+      background: #fff; border: 2px solid #ece7d3; border-radius: 14px; text-align: left;
+    }
+    .deck .top { display: flex; align-items: center; gap: 8px; }
+    .deck .ic { font-size: 1.6rem; }
+    .deck .nm { font-weight: 800; font-size: 1rem; line-height: 1.25; flex: 1; }
+    .deck .ct { font-size: .78rem; color: #6b7280; font-weight: 700; }
+    .deck .parts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .deck .part {
+      padding: 5px 12px; border-radius: 999px; cursor: pointer;
+      background: #f6f3e6; border: 2px solid #e2dcc4; font-weight: 800; font-size: .85rem;
+    }
+    .deck .part:hover { border-color: var(--terracotta); }
+    .deck .part.done { background: #e9f4ee; border-color: var(--sage); }
+    .deck .part.done::after { content: ' ✓'; color: #3f7f5f; }
+    .deck.special { border-style: dashed; border-color: #e5a3a3; background: #fff9f7; }
+
+    .c-play { width: 100%; max-width: 760px; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .c-status { width: 100%; display: flex; justify-content: space-between; color: #fff; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+    .c-progress { width: 100%; height: 10px; border-radius: 999px; background: rgba(255,255,255,.5); overflow: hidden; }
+    .c-progress > div { height: 100%; width: 0; background: var(--sage); border-radius: 999px; transition: width .25s; }
+    .card-zone { position: relative; width: 100%; flex: 1 1 auto; min-height: 260px; max-height: 460px; display: grid; place-items: center; touch-action: pan-y; }
+    .swipe-label {
+      position: absolute; top: 12px; z-index: 5; padding: 6px 16px; border-radius: 999px; color: #fff; font-weight: 800;
+      opacity: 0; transition: opacity .12s; pointer-events: none;
+    }
+    .swipe-label.left { left: 12px; background: #3f9d6f; }
+    .swipe-label.right { right: 12px; background: #d0566a; }
+    .swipe-label.shown { opacity: 1; }
+    .flip { position: relative; width: 100%; height: 100%; min-height: 260px; perspective: 1400px; cursor: pointer; }
+    .flip-inner { position: absolute; inset: 0; transition: transform .45s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; }
+    .flip.revealed .flip-inner { transform: rotateY(180deg); }
+    .face {
+      position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      padding: 24px 18px; text-align: center;
+    }
+    .face.back { transform: rotateY(180deg); background-color: #fffdf3; }
+    .face .cat { position: absolute; top: 14px; left: 18px; font-size: .78rem; color: #9ca3af; font-weight: 800; }
+    .face .num { position: absolute; top: 14px; right: 18px; font-size: .78rem; color: #9ca3af; font-weight: 800; }
+    .face .big { font-size: clamp(2.2rem, 9vw, 4.4rem); font-weight: 800; line-height: 1.15; word-break: break-word; }
+    .face .big.ja { font-size: clamp(1.8rem, 7vw, 3.4rem); }
+    .face .big.small { font-size: clamp(1.4rem, 5vw, 2.4rem); }
+    .face .kana { font-size: clamp(1rem, 3vw, 1.3rem); color: #8a8670; font-weight: 800; letter-spacing: .06em; }
+    .face .note { font-size: clamp(.8rem, 2.4vw, .95rem); color: #8a8670; font-weight: 700; }
+    .face .sub { font-size: clamp(1.1rem, 3.5vw, 1.6rem); color: #6b7280; font-weight: 800; }
+    .face .tap { position: absolute; bottom: 14px; left: 0; right: 0; font-size: .82rem; color: #b5b09a; font-weight: 700; }
+    .face .say { width: 46px; height: 46px; font-size: 1.3rem; }
+    .c-buttons { width: 100%; display: flex; gap: 10px; justify-content: center; }
+    .c-buttons .btn { flex: 1 1 0; max-width: 280px; padding: 12px 10px; }
+    .c-keys { color: #fff; font-size: .82rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.4); text-align: center; }
+    .card-zone .flip { transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+    .card-zone .flip.dragging { transition: none; }
+
+    /* ---------- にがてキー ---------- */
+    .weak-card { width: 100%; max-width: 900px; padding: 26px clamp(12px, 3vw, 24px) 18px; margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+    .weak-card h2 { margin: 0; font-size: clamp(1.4rem, 5vw, 1.9rem); font-weight: 800; }
+    .weak-card p { margin: 0; line-height: 1.7; }
+    .weak-list { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .weak-item { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 14px; background: #fff; border: 2px solid #ece7d3; font-weight: 800; font-size: .9rem; text-align: left; }
+    .weak-item .wk { margin: 0; width: 44px; height: 44px; font-size: 1.4rem; }
+    .weak-item small { display: block; color: #6b7280; font-weight: 700; font-size: .76rem; }
+    .sample { font-size: .9rem; color: #555; line-height: 1.8; }
+    .sample b { color: var(--terracotta); }
+
+    /* ---------- せってい ---------- */
+    .modal-back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.4); }
+    .modal { width: 100%; max-width: 440px; max-height: 90dvh; overflow-y: auto; padding: 24px; border-radius: 18px; animation: popIn .3s cubic-bezier(.34,1.56,.64,1); }
+    .modal h2 { margin: 0 0 16px; text-align: center; font-size: 1.6rem; font-weight: 800; border-bottom: 2px solid var(--sage); padding-bottom: 6px; }
+    .toggle {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 12px; padding: 12px 16px; border-radius: 14px;
+      background: #fff; border: 2px solid #e5e7eb; cursor: pointer; text-align: left;
+      font-size: 1rem; font-weight: 800;
+    }
+    .toggle small { display: block; font-size: .76rem; color: #6b7280; font-weight: 700; margin-top: 2px; }
+    .toggle .sw { flex: none; padding: 4px 12px; border-radius: 999px; background: #e5e7eb; color: #6b7280; font-size: .85rem; }
+    .toggle[aria-pressed="true"] { border-color: var(--sage); }
+    .toggle[aria-pressed="true"] .sw { background: var(--sage); color: #fff; }
+    .danger { width: 100%; margin-top: 6px; padding: 10px; border-radius: 12px; background: none; border: 2px dashed #e5a3a3; color: #b93a3a; font-weight: 800; cursor: pointer; }
+
+    /* ---------- ゲーム・カードの 画面は スクロールなしで 1画面に おさめる ---------- */
+    .screen.fit {
+      height: var(--app-h, 100dvh); min-height: 0; overflow: hidden;
+      padding-top: calc(env(safe-area-inset-top) + 8px);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+    }
+    .screen.fit .topbar, .screen.fit .g-hud { flex: none; margin-bottom: 6px; }
+    #s-game .g-bottom { flex: none; }
+    @media (max-height: 560px) {
+      .typebox { min-height: 0; }
+      .typebox .hintnote { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- おんたま（マスコット）：タオルを のせた おんせんたまご -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="mascot" viewBox="0 0 100 112">
+      <ellipse cx="50" cy="106" rx="30" ry="5" fill="rgba(0,0,0,.13)"/>
+      <path d="M50 14 C74 14 88 48 88 68 A38 38 0 0 1 12 68 C12 48 26 14 50 14Z" fill="#FFFDF6" stroke="#3D405B" stroke-width="3"/>
+      <ellipse cx="32" cy="76" rx="7" ry="4" fill="#F4A9A0" opacity=".75"/>
+      <ellipse cx="68" cy="76" rx="7" ry="4" fill="#F4A9A0" opacity=".75"/>
+      <circle cx="38" cy="64" r="4.2" fill="#3D405B"/>
+      <circle cx="62" cy="64" r="4.2" fill="#3D405B"/>
+      <path d="M43 74 Q50 81 57 74" fill="none" stroke="#3D405B" stroke-width="3" stroke-linecap="round"/>
+      <path d="M28 30 Q50 14 72 30 L69 38 Q50 26 31 38Z" fill="#81B29A" stroke="#3D405B" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M40 22 v4 M50 19 v4 M60 22 v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M86 18 q4 -5 0 -10 M94 22 q4 -5 0 -10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+    </symbol>
+    <!-- おんたまキャノン：ハチマキの おんたまが ほうだいに のっている -->
+    <symbol id="cannon" viewBox="0 0 120 100">
+      <rect x="52" y="44" width="62" height="22" rx="8" fill="#E07A5F" stroke="#3D405B" stroke-width="3"/>
+      <rect x="104" y="40" width="12" height="30" rx="4" fill="#F2CC8F" stroke="#3D405B" stroke-width="3"/>
+      <path d="M40 16 C58 16 68 40 68 54 A28 28 0 0 1 12 54 C12 40 22 16 40 16Z" fill="#FFFDF6" stroke="#3D405B" stroke-width="3"/>
+      <path d="M17 34 Q40 26 63 34 L62 41 Q40 33 18 41Z" fill="#E07A5F" stroke="#3D405B" stroke-width="2"/>
+      <path d="M17 37 l-9 -6 M17 38 l-10 2" stroke="#E07A5F" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="31" cy="52" r="3.6" fill="#3D405B"/>
+      <circle cx="51" cy="52" r="3.6" fill="#3D405B"/>
+      <path d="M35 61 Q41 66 47 61" fill="none" stroke="#3D405B" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="6" y="74" width="80" height="16" rx="8" fill="#81B29A" stroke="#3D405B" stroke-width="3"/>
+      <circle cx="22" cy="90" r="7" fill="#3D405B"/><circle cx="46" cy="90" r="7" fill="#3D405B"/><circle cx="70" cy="90" r="7" fill="#3D405B"/>
+    </symbol>
+  </svg>
+
+  <!-- ===================== タイトル ===================== -->
+  <section class="screen" id="s-title">
+    <div class="topbar">
+      <a class="pill" href="https://hot-spring-egg.github.io/ontama-drill/">← ドリルにもどる</a>
+      <button class="pill gear" type="button" data-act="settings" aria-label="せってい">⚙️</button>
+    </div>
+    <div class="title-wrap">
+      <div class="paper title-note">
+        <div class="tape"></div>
+        <div class="row">
+          <svg class="mascot" viewBox="0 0 100 112" aria-hidden="true"><use href="#mascot"/></svg>
+          <h1>エイタンノート</h1>
+        </div>
+        <p class="sub">小学校の 英単語 700語</p>
+      </div>
+      <p class="lead">うって くだいて、めくって おぼえる！</p>
+      <p class="notice" id="touch-notice" hidden>⌨️ ワードブレイカーと にがてキーは キーボードで あそぶよ。たんごカードは タッチでも できるよ。</p>
+      <div class="menu">
+        <button class="paper menu-card" type="button" data-act="gsetup">
+          <span class="pin"></span>
+          <span class="emo">☄️</span>
+          <span class="name" style="color:var(--terracotta)">ワードブレイカー</span>
+          <span class="sub">せまってくる 英単語の いみを<br>ローマ字で うって くだけ！</span>
+          <span class="badge" style="color:var(--terracotta)" id="badge-best">さいこう 0てん</span>
+        </button>
+        <button class="paper menu-card" type="button" data-act="cards">
+          <span class="pin blue"></span>
+          <span class="emo">🃏</span>
+          <span class="name" style="color:#5b7fb0">たんごカード</span>
+          <span class="sub">カードを めくって おぼえよう。<br>わかったら ひだりへ シュッ！</span>
+          <span class="badge" style="color:#5b7fb0" id="badge-known">おぼえた 0</span>
+        </button>
+        <button class="paper menu-card" type="button" data-act="weak">
+          <span class="pin yellow"></span>
+          <span class="emo">🎯</span>
+          <span class="name" style="color:#C98F2A">にがてキー とっくん</span>
+          <span class="sub">よく まちがえる キーが 入った<br>たんごで れんしゅうしよう。</span>
+          <span class="badge" style="color:#C98F2A" id="badge-weak">にがて なし</span>
+        </button>
+      </div>
+      <div class="paper mastery">
+        <div class="head"><span>🏅 おぼえた たんご</span><span><b id="m-known">0</b> / <span id="m-total">700</span></span></div>
+        <div class="bar"><i id="m-bar"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== ワードブレイカー：じゅんび ===================== -->
+  <section class="screen" id="s-gsetup" hidden>
+    <div class="topbar">
+      <button class="pill" type="button" data-act="title">← もどる</button>
+      <span class="mid"></span>
+      <button class="pill gear" type="button" data-act="settings" aria-label="せってい">⚙️</button>
+    </div>
+    <div class="paper setup">
+      <div class="tape terra"></div>
+      <h2>☄️ ワードブレイカー</h2>
+      <p class="desc">ひだりの きちへ せまってくる 英単語の <b>いみ</b> を ローマ字で うとう。<br>
+        1もじ うつごとに ビームが あたって、さいごまで うつと <b>こなごな！</b><br>
+        <small>🔥 ノーミスで 5れんぞく → フィーバー×2、10れんぞく → ×3 ／ ✨きんの ブロックは 2ばい ／ さいごは 3つの たんごで たおす <b>ボス</b>！</small></p>
+
+      <div class="group">
+        <div class="label">① たんごの はんい <small id="g-range-info"></small></div>
+        <div class="chips" id="g-cats"></div>
+      </div>
+      <div class="group">
+        <div class="label">② こたえかた</div>
+        <div class="opts" id="g-mode">
+          <button class="opt" type="button" data-mode="ja">🇯🇵 いみを うつ<small>year → とし（toshi）</small></button>
+          <button class="opt" type="button" data-mode="en">🔤 英語を うつ<small>年 → year（つづりの れんしゅう）</small></button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">③ ヒント</div>
+        <div class="opts" id="g-hint">
+          <button class="opt" type="button" data-hint="on">💡 ヒントあり<small>こたえが ブロックに でる</small></button>
+          <button class="opt" type="button" data-hint="off">🔥 ヒントなし<small>とくてん 2ばい！ まちがえると でる</small></button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">④ スピード</div>
+        <div class="opts" id="g-speed">
+          <button class="opt" type="button" data-speed="slow">🐢 ゆっくり</button>
+          <button class="opt" type="button" data-speed="normal">🐇 ふつう</button>
+          <button class="opt" type="button" data-speed="fast">🚀 はやい</button>
+        </div>
+      </div>
+      <p class="bests" id="g-bests"></p>
+      <div class="actions"><button class="btn terra" type="button" data-act="game-start">しゅつげき！</button></div>
+    </div>
+  </section>
+
+  <!-- ===================== ワードブレイカー ===================== -->
+  <section class="screen fit" id="s-game" hidden>
+    <div class="g-hud">
+      <button class="pill" type="button" data-act="quit-game">← やめる</button>
+      <span class="box" id="g-hearts">❤️❤️❤️</span>
+      <span class="box" id="g-left">のこり 20</span>
+      <span class="box" id="g-combo">🔥 0</span>
+      <span class="box" id="g-score">0 てん</span>
+    </div>
+    <div class="field" id="field">
+      <div class="stars-bg"></div>
+      <div class="base" id="base"><div class="cannon"><svg viewBox="0 0 120 100" aria-hidden="true"><use href="#cannon"/></svg></div></div>
+    </div>
+    <div class="paper g-bottom">
+      <div class="typebox" id="typebox">
+        <div class="q" id="t-q"></div>
+        <div class="roma" id="t-roma"></div>
+        <div class="hintnote" id="t-note"></div>
+      </div>
+      <div class="kb-slot"></div>
+    </div>
+  </section>
+
+  <!-- ===================== けっか ===================== -->
+  <section class="screen" id="s-result" hidden>
+    <div class="paper result-card">
+      <div class="tape terra"></div>
+      <h2 id="r-title">けっか はっぴょう</h2>
+      <div class="rank" id="r-rank"></div>
+      <p class="msg" id="r-msg"></p>
+      <dl class="stats" id="r-stats"></dl>
+      <p class="weak" id="r-weak" hidden></p>
+      <div class="review" id="r-review" hidden><h3 id="r-review-title"></h3><ul id="r-review-list"></ul></div>
+      <div class="points" id="r-points" hidden></div>
+      <div class="actions" id="r-actions"></div>
+    </div>
+  </section>
+
+  <!-- ===================== たんごカード：えらぶ ===================== -->
+  <section class="screen" id="s-cards" hidden>
+    <div class="topbar">
+      <button class="pill" type="button" data-act="title">← もどる</button>
+      <span class="mid" id="cards-summary"></span>
+      <button class="pill gear" type="button" data-act="settings" aria-label="せってい">⚙️</button>
+    </div>
+    <div class="paper setup">
+      <div class="tape blue"></div>
+      <h2>🃏 たんごカード</h2>
+      <p class="desc">カードを タップ（スペース）で めくる → <b>わかった</b>は ひだりへ、<b>もういちど</b>は みぎへ。<br>
+        <small>1かいめで わかった たんごに 🏅 が つくよ。もういちどの カードは さいごに また でてくるよ。</small></p>
+      <div class="group">
+        <div class="label">むき</div>
+        <div class="opts" id="c-dir">
+          <button class="opt" type="button" data-dir="en">英語 → いみ<small>year を 見て「年」</small></button>
+          <button class="opt" type="button" data-dir="ja">いみ → 英語<small>「年」を 見て year</small></button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">じゅんばん</div>
+        <div class="opts" id="c-order">
+          <button class="opt" type="button" data-order="seq">📚 じゅんばん</button>
+          <button class="opt" type="button" data-order="rand">🔀 バラバラ</button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="label">カードの たば</div>
+        <div class="decks" id="decks"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== たんごカード ===================== -->
+  <section class="screen fit" id="s-card" hidden>
+    <div class="topbar">
+      <button class="pill" type="button" data-act="quit-card">← やめる</button>
+      <span class="mid" id="card-label"></span>
+      <span class="pill" id="card-time">⏱ 0</span>
+    </div>
+    <div class="c-play">
+      <div class="c-status"><span id="card-count"></span><span id="card-first"></span></div>
+      <div class="c-progress"><div id="card-progress"></div></div>
+      <div class="card-zone" id="card-zone">
+        <span class="swipe-label left" id="sw-left">✓ わかった</span>
+        <span class="swipe-label right" id="sw-right">✕ もういちど</span>
+        <div class="flip" id="flip">
+          <div class="flip-inner">
+            <div class="paper face front" id="face-front"></div>
+            <div class="paper face back" id="face-back"></div>
+          </div>
+        </div>
+      </div>
+      <div class="c-buttons" id="c-buttons"></div>
+      <div class="c-keys" id="c-keys"></div>
+    </div>
+  </section>
+
+  <!-- ===================== にがてキー ===================== -->
+  <section class="screen" id="s-weak" hidden>
+    <div class="topbar">
+      <button class="pill" type="button" data-act="title">← もどる</button>
+      <span class="mid"></span>
+      <button class="pill gear" type="button" data-act="settings" aria-label="せってい">⚙️</button>
+    </div>
+    <div class="paper weak-card">
+      <div class="tape mustard"></div>
+      <h2>🎯 にがてキー とっくん</h2>
+      <p id="weak-lead"></p>
+      <div class="weak-list" id="weak-list"></div>
+      <div class="kb-slot"></div>
+      <p class="sample" id="weak-sample"></p>
+      <div class="opts" id="w-mode" style="width:100%;max-width:520px">
+        <button class="opt" type="button" data-mode="ja">🇯🇵 いみを うつ</button>
+        <button class="opt" type="button" data-mode="en">🔤 英語を うつ</button>
+      </div>
+      <div class="actions" style="width:100%">
+        <button class="btn mustard" type="button" data-act="weak-start" id="weak-start">☄️ にがてキーで ゲーム</button>
+        <button class="btn navy" type="button" data-act="weak-words" id="weak-words">🃏 にがて たんごカード</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- キーボード（画面を うつるたびに .kb-slot へ 引っこす） -->
+  <div class="dock" id="dock" hidden>
+    <div class="kb" id="kb"></div>
+  </div>
+
+  <!-- せってい -->
+  <div class="modal-back" id="settings" hidden>
+    <div class="paper modal" role="dialog" aria-modal="true" aria-labelledby="set-title">
+      <h2 id="set-title">せってい</h2>
+      <button class="toggle" type="button" data-set="sound">
+        <span>こうかおん<small>ビームや くだける おと</small></span><span class="sw"></span>
+      </button>
+      <button class="toggle" type="button" data-set="voice">
+        <span>英語の はつおん<small>たんごを くだいた とき・カードで 英語を よみあげるよ</small></span><span class="sw"></span>
+      </button>
+      <button class="toggle" type="button" data-set="autoSay">
+        <span>カードを だしたら すぐ よむ<small>たんごカードで、英語の 面が でたら じどうで よむよ</small></span><span class="sw"></span>
+      </button>
+      <button class="toggle" type="button" data-set="kb">
+        <span>キーボードを ひょうじ<small>ゲームの 下に つぎに うつ キーを 光らせるよ</small></span><span class="sw"></span>
+      </button>
+      <button class="danger" type="button" id="btn-reset">このノートの きろくを けす</button>
+      <div class="actions"><button class="btn terra" type="button" data-act="close-settings">とじる</button></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

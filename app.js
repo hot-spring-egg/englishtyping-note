@@ -25,7 +25,7 @@
   /* =================================================================
    *  1. たんごの データ（words.js）
    * ================================================================= */
-  var CATS = (window.ETN_CATS || []).map(function (c, i) { return { id: i, name: c[0], icon: c[1] }; });
+  var CATS = (window.ETN_CATS || []).map(function (c, i) { return { id: i, name: c[0], icon: c[1], en: c[2] || '' }; });
   var WORDS = (window.ETN_WORDS || []).map(function (w, i) {
     return { id: i, en: w[0], ja: w[1], yomi: w[2].split('|'), cat: w[3] };
   });
@@ -232,6 +232,7 @@
       weakWords: {},     // id → まちがえた かず
       keys: {},          // キー → [せいかい, まちがい]
       decks: {},         // カードの たばごとの きろく
+      catVer: 2,         // カテゴリーの わけかた（2 … 13こに まとめた）
       prefs: { hint: 'on', speed: 'slow', cat: 'all', dir: 'en', order: 'seq' },
       settings: { sound: true, voice: true, autoSay: true, kb: true }
     };
@@ -245,6 +246,8 @@
           if (raw[k] && typeof raw[k] === 'object') d[k] = raw[k];
         });
         if (raw.prefs) Object.keys(d.prefs).forEach(function (k) { if (typeof raw.prefs[k] === 'string') d.prefs[k] = raw.prefs[k]; });
+        // カテゴリーの わけかたが かわったので、まえの えらびかたは ぜんぶに もどす
+        if (raw.catVer !== d.catVer && /^c\d/.test(d.prefs.cat)) d.prefs.cat = 'all';
         if (raw.settings) Object.keys(d.settings).forEach(function (k) { if (typeof raw.settings[k] === 'boolean') d.settings[k] = raw.settings[k]; });
       }
     } catch (e) { /* こわれていたら はじめから */ }
@@ -322,6 +325,7 @@
     crash: function () { noise(0.5, 0.3); tone(110, 0.4, 'sawtooth', 0.08, 0, 50); },
     fever: function () { [660, 880, 1175, 1568].forEach(function (f, i) { tone(f, 0.12, 'triangle', 0.12, i * 0.07); }); },
     boss: function () { [220, 196, 220, 196].forEach(function (f, i) { tone(f, 0.18, 'sawtooth', 0.06, i * 0.2); }); },
+    hello: function () { [660, 880, 1175].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.12, i * 0.1); }); },
     count: function () { tone(600, 0.12, 'triangle', 0.12); },
     go: function () { tone(900, 0.3, 'triangle', 0.14); },
     clear: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.14, i * 0.12); }); },
@@ -392,11 +396,13 @@
     }
     var slot = el.querySelector('.kb-slot');
     var w = slot ? slot.clientWidth : el.clientWidth;
-    var field = $('field');
-    var hi = Math.max(14, Math.min(44, Math.floor(w / 12.6))), lo = 12;
+    var field = $('field'), bottom = el.querySelector('.g-bottom');
+    var hi = Math.max(14, Math.min(current === 'game' ? 58 : 44, Math.floor(w / 12.6))), lo = 12;
     function fits(k) {
       el.style.setProperty('--k', k + 'px');
-      return el.scrollHeight <= el.clientHeight + 1 && field.clientHeight >= Math.min(260, window.innerHeight * 0.42);
+      if (el.scrollHeight > el.clientHeight + 1) return false;
+      // ゲームは うえ半分が アニメーション、した半分が こたえと キーボード
+      return current !== 'game' || field.offsetHeight >= bottom.offsetHeight - 12;
     }
     if (!fits(hi)) {
       while (hi - lo > 0.5) {
@@ -436,16 +442,26 @@
   var BOSS_WORDS = 3;
 
   function catChoices() {
-    var list = [{ key: 'all', label: '🌟 ぜんぶ', n: WORDS.length }];
+    var list = [{ key: 'all', icon: '🌟', name: 'ぜんぶ', en: 'All', n: WORDS.length }];
     var ww = weakWordList().length;
-    list.push({ key: 'weakwords', label: '📕 にがて たんご', n: ww, special: true, disabled: ww < 3 });
-    CATS.forEach(function (c) { list.push({ key: 'c' + c.id, label: c.icon + ' ' + c.name, n: c.words.length }); });
+    list.push({ key: 'weakwords', icon: '📕', name: 'にがて たんご', en: 'Review', n: ww, special: true, disabled: ww < 3 });
+    CATS.forEach(function (c) { list.push({ key: 'c' + c.id, icon: c.icon, name: c.name, en: c.en, n: c.words.length }); });
+    list.forEach(function (c) { c.label = c.icon + ' ' + c.name; });
     return list;
   }
   function poolFor(key) {
     if (key === 'weakwords') return weakWordList();
     if (key && key.charAt(0) === 'c') { var c = CATS[+key.slice(1)]; if (c) return c.words; }
+    if (key !== 'all' && save.prefs.cat === key) save.prefs.cat = 'all';
     return WORDS;
+  }
+  // カテゴリーの タイル（えもじ・なまえ・英語の なまえ・かず）
+  function fillTile(el, icon, name, en, count) {
+    el.innerHTML = '<span class="ic"></span><span class="nm"></span><span class="en"></span><span class="ct"></span>';
+    el.children[0].textContent = icon;
+    el.children[1].textContent = name;
+    el.children[2].textContent = en;
+    el.children[3].textContent = count;
   }
   function catLabel(key) {
     var c = catChoices().filter(function (x) { return x.key === key; })[0];
@@ -459,12 +475,10 @@
     catChoices().forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip' + (c.special ? ' special' : '') + (p.cat === c.key ? ' on' : '');
+      b.className = 'tile' + (c.special ? ' special' : '') + (p.cat === c.key ? ' on' : '');
       b.dataset.cat = c.key;
       b.disabled = !!c.disabled;
-      b.innerHTML = '<span></span><small></small>';
-      b.firstChild.textContent = c.label;
-      b.lastChild.textContent = c.n;
+      fillTile(b, c.icon, c.name, c.en, c.n + 'ご');
       box.appendChild(b);
     });
     if (poolFor(p.cat).length < 3) p.cat = 'all';
@@ -520,7 +534,27 @@
     updateHud();
     renderTypebox();
     runLoop(g);
-    countdown(function () { if (G === g) g.running = true; });
+    hello(g, function () {
+      countdown(function () { if (G === g) g.running = true; });
+    });
+  }
+
+  // はじまる まえに おんたまが ふりむいて ニコニコ
+  var HELLO_LINES = ['いくよ！ いっしょに がんばろう！', 'えいごで うちおとそう！', 'まかせて！ ねらいは ばっちり！'];
+  function hello(g, done) {
+    countingDown = true;   // このあいだは キーを うけつけない
+    gunEl.classList.remove('intro'); void gunEl.offsetWidth; gunEl.classList.add('intro');
+    var bub = document.createElement('div');
+    bub.className = 'hello';
+    bub.textContent = HELLO_LINES[rand(HELLO_LINES.length)];
+    fieldEl.appendChild(bub);
+    setTimeout(function () { if (G === g) SFX.hello(); }, 330);
+    setTimeout(function () {
+      bub.remove();
+      gunEl.classList.remove('intro');
+      if (G !== g) { countingDown = false; return; }
+      done();
+    }, 2300);
   }
 
   function countdown(done) {
@@ -1371,13 +1405,12 @@
   /* =================================================================
    *  10. たんごカード（けいさんカードと おなじ そうさ）
    * ================================================================= */
-  var PART_MAX = 16;
-  function deckParts(c) {
-    var n = Math.ceil(c.words.length / PART_MAX), size = Math.ceil(c.words.length / n), parts = [];
-    for (var i = 0; i < n; i++) parts.push(c.words.slice(i * size, (i + 1) * size));
-    return parts;
+  var DECK_MAX = 15;   // 1かいに めくる まいすう
+  // カテゴリーの たば：まだ おぼえていない たんごから じゅんばんに。ぜんぶ おぼえたら ランダムに ふくしゅう
+  function deckWords(c) {
+    var notYet = c.words.filter(function (w) { return !save.known[w.id]; });
+    return notYet.length ? notYet.slice(0, DECK_MAX) : shuffle(c.words).slice(0, DECK_MAX);
   }
-  var CIRCLED = '①②③④⑤⑥⑦⑧⑨';
 
   function renderCards() {
     var p = save.prefs;
@@ -1391,47 +1424,30 @@
     // とくべつな たば
     var weak = weakWordList();
     var notYet = WORDS.filter(function (w) { return !save.known[w.id]; });
-    box.appendChild(deckCard('📕', 'にがて たんご', weak.length ? 'まちがえた たんご ' + weak.length + 'こ' : 'まだ ないよ', [
-      weak.length ? { label: 'れんしゅう（' + Math.min(20, weak.length) + 'まい）', fn: function () { startCards(weak.slice(0, 20), 'にがて たんご', null); } } : null
-    ], true));
-    box.appendChild(deckCard('🎲', 'おぼえていない たんご', 'ランダムに 15まい（のこり ' + notYet.length + '）', [
-      notYet.length ? { label: 'れんしゅう', fn: function () { startCards(shuffle(notYet).slice(0, 15), 'おぼえていない たんご', null); } } : null
-    ], true));
+    box.appendChild(deckTile('📕', 'にがて たんご', 'Review', weak.length ? weak.length + 'ご' : 'まだ ないよ', null, true,
+      weak.length ? function () { startCards(weak.slice(0, 20), 'にがて たんご', null); } : null));
+    box.appendChild(deckTile('🎲', 'ランダム', 'Random', 'のこり ' + notYet.length + 'ご', null, true,
+      notYet.length ? function () { startCards(shuffle(notYet).slice(0, DECK_MAX), 'ランダム', null); } : null));
 
     CATS.forEach(function (c) {
-      var parts = deckParts(c), off = 0;
       var known = c.words.filter(function (w) { return save.known[w.id]; }).length;
-      var btns = parts.map(function (ws, i) {
-        var from = off + 1; off += ws.length;
-        var id = 'c' + c.id + '-' + i;
-        return {
-          label: parts.length > 1 ? CIRCLED.charAt(i) + ' ' + from + '〜' + off : 'ぜんぶ（' + ws.length + 'まい）',
-          done: ws.every(function (w) { return save.known[w.id]; }),
-          fn: function () { startCards(ws, c.name + (parts.length > 1 ? ' ' + CIRCLED.charAt(i) : ''), id); }
-        };
-      });
-      box.appendChild(deckCard(c.icon, c.name, '🏅 ' + known + ' / ' + c.words.length, btns, false, known / c.words.length));
+      box.appendChild(deckTile(c.icon, c.name, c.en, '🏅 ' + known + ' / ' + c.words.length, known / c.words.length, false,
+        function () { startCards(deckWords(c), c.name, 'k' + c.id); }));
     });
   }
-  function deckCard(icon, name, count, btns, special, ratio) {
-    var d = document.createElement('div');
-    d.className = 'deck' + (special ? ' special' : '');
-    d.innerHTML = '<div class="top"><span class="ic"></span><span class="nm"></span></div><div class="ct"></div>' +
-      (ratio != null ? '<div class="bar"><i></i></div>' : '') + '<div class="parts"></div>';
-    d.querySelector('.ic').textContent = icon;
-    d.querySelector('.nm').textContent = name;
-    d.querySelector('.ct').textContent = count;
-    if (ratio != null) d.querySelector('.bar i').style.width = (ratio * 100) + '%';
-    var parts = d.querySelector('.parts');
-    btns.forEach(function (b) {
-      if (!b) return;
-      var e = document.createElement('button');
-      e.type = 'button';
-      e.className = 'part' + (b.done ? ' done' : '');
-      e.textContent = b.label;
-      e.addEventListener('click', b.fn);
-      parts.appendChild(e);
-    });
+  function deckTile(icon, name, en, count, ratio, special, fn) {
+    var d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'tile deck' + (special ? ' special' : '') + (ratio === 1 ? ' done' : '');
+    fillTile(d, icon, name, en, count);
+    if (ratio != null) {
+      var bar = document.createElement('span');
+      bar.className = 'bar';
+      bar.innerHTML = '<i></i>';
+      bar.firstChild.style.width = (ratio * 100) + '%';
+      d.appendChild(bar);
+    }
+    if (fn) d.addEventListener('click', fn); else d.disabled = true;
     return d;
   }
 
@@ -1814,6 +1830,11 @@
       var act = b.dataset.act;
       if (act === 'settings') openSettings();
       else if (act === 'close-settings') closeSettings();
+      else if (act === 'gsetup' && current === 'title') {
+        // タイトルから ひらいたときは、いつも「ヒントあり・ゆっくり」から はじめる
+        save.prefs.hint = 'on'; save.prefs.speed = 'slow'; persist();
+        show(act);
+      }
       else if (act === 'title' || act === 'gsetup' || act === 'cards' || act === 'weak') show(act);
       else if (act === 'game-start') startGameFromPrefs();
       else if (act === 'quit-game') quitGame();

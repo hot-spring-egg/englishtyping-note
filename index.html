@@ -15,8 +15,8 @@
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 
   <!-- ファイルを なおしたら ?v= を かえる（ふるい app.js が キャッシュに のこって くみあわせが くるわないように） -->
-  <script src="./ontamaScore.js?v=20261205b"></script>
-  <script src="./words.js?v=20261205b"></script>
+  <script src="./ontamaScore.js?v=20261206b"></script>
+  <script src="./words.js?v=20261206b"></script>
 
   <style>
     /* =================================================================
@@ -138,7 +138,7 @@
     .btn.navy    { background: var(--navy); }
     .btn.mustard { background: #E3A93F; }
     .btn.ghost   { background: #fff; color: var(--navy); border-color: #e5e7eb; }
-    .btn:focus-visible, .pill:focus-visible, .menu-card:focus-visible, .chip:focus-visible, .opt:focus-visible, .deck:focus-visible {
+    .btn:focus-visible, .pill:focus-visible, .menu-card:focus-visible, .chip:focus-visible, .opt:focus-visible, .tile:focus-visible {
       outline: 3px solid var(--navy); outline-offset: 3px;
     }
     .linkish { background: none; border: none; text-decoration: underline; font-size: 1rem; color: #6b7280; cursor: pointer; padding: 6px; }
@@ -199,6 +199,27 @@
     .opt small { display: block; font-size: .75rem; color: #6b7280; font-weight: 700; margin-top: 2px; }
     .opt.on { border-color: var(--sage); background: #e9f4ee; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
+    /* カテゴリーの タイル（ゲームの はんい・たんごカードの たば） */
+    .tiles, .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 2px; }
+    .tile {
+      display: grid; grid-template-columns: 1.9em 1fr; column-gap: 6px; align-items: center; align-content: start;
+      padding: 8px 10px; border-radius: 14px; cursor: pointer; text-align: left;
+      background: #fff; border: 2px solid #ece7d3; font: inherit; color: var(--navy);
+    }
+    .tile:hover { border-color: #e0c9a8; }
+    .tile .ic { grid-row: 1 / span 3; font-size: 1.55rem; line-height: 1; text-align: center; }
+    .tile .nm { font-weight: 800; font-size: clamp(.8rem, 3.5vw, .95rem); line-height: 1.2; }
+    .tile .en { font-size: .7rem; font-weight: 700; color: #9ca3af; line-height: 1.2; }
+    .tile .ct { font-size: .75rem; font-weight: 800; color: #6b7280; line-height: 1.3; }
+    .tile .bar { grid-column: 1 / -1; height: 7px; margin-top: 6px; }
+    .tile.on { border-color: var(--terracotta); background: #fdeee9; }
+    .tile.on .nm { color: #b4512f; }
+    .tile.special { border-style: dashed; border-color: #e5a3a3; background: #fff9f7; }
+    .tile.deck.done { border-color: var(--sage); background: #f1f8f4; }
+    .tile.deck.done .ct::after { content: ' ✓'; color: #3f7f5f; }
+    .group > .label.wrap { flex-wrap: wrap; row-gap: 0; }
+    .label small.sub { flex-basis: 100%; font-size: .75rem; color: #9ca3af; }
+    .tile:disabled { opacity: .45; cursor: not-allowed; }
     .chip {
       display: inline-flex; align-items: center; gap: 4px;
       padding: 6px 12px; border-radius: 999px; cursor: pointer;
@@ -246,9 +267,35 @@
       height: 30%; min-height: 70px; max-height: 150px; aspect-ratio: 100 / 120;
       transform: translateX(-50%) rotate(var(--aim, 0rad)); transform-origin: 50% 100%;
     }
-    .gunner svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 -2px 8px rgba(0,0,0,.45)); }
-    .gunner.recoil svg { animation: recoil .1s; }
+    .gunner { perspective: 700px; }
+    .gflip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform-origin: 50% 100%; }
+    .gflip svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .gflip .g-back { filter: drop-shadow(0 -2px 8px rgba(0,0,0,.45)); }
+    .gflip .g-front { transform: rotateY(180deg); }
+    .gunner.recoil .gflip { animation: recoil .1s; }
     @keyframes recoil { 50% { transform: translateY(5px); } }
+    /* はじまる まえ：ふりむいて ニコニコ → また まえを むく */
+    .gunner.intro .gflip { animation: turnhello 2.3s ease-in-out forwards; }
+    @keyframes turnhello {
+      0% { transform: translateY(0) rotateY(0) scale(1); }
+      16% { transform: translateY(-30%) rotateY(180deg) scale(1.3); }
+      26% { transform: translateY(-37%) rotateY(180deg) scale(1.3); }
+      34% { transform: translateY(-30%) rotateY(180deg) scale(1.3); }
+      44% { transform: translateY(-37%) rotateY(180deg) scale(1.3); }
+      52% { transform: translateY(-30%) rotateY(180deg) scale(1.3); }
+      80% { transform: translateY(-30%) rotateY(180deg) scale(1.3); }
+      100% { transform: translateY(0) rotateY(360deg) scale(1); }
+    }
+    .hello {
+      position: absolute; left: 50%; bottom: calc(min(max(30%, 70px), 150px) * 1.6 + 10px); z-index: 175;
+      transform: translateX(-50%); max-width: 92%;
+      padding: 8px 16px; border-radius: 16px; background: #fff; color: var(--navy);
+      font-weight: 800; font-size: clamp(.95rem, 2.6vw, 1.25rem); white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,.3);
+      animation: hellobub 2.3s ease-out forwards; pointer-events: none;
+    }
+    .hello::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top-color: #fff; }
+    @keyframes hellobub { 0%, 14% { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 22% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 28%, 76% { opacity: 1; transform: translate(-50%, 0) scale(1); } 86%, 100% { opacity: 0; transform: translate(-50%, -6px) scale(.95); } }
 
     .block {
       position: absolute; left: 0; top: 0; z-index: 10; transform-origin: 50% 50%;
@@ -412,24 +459,6 @@
     @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
     /* ---------- たんごカード ---------- */
-    .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
-    .deck {
-      display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 12px;
-      background: #fff; border: 2px solid #ece7d3; border-radius: 14px; text-align: left;
-    }
-    .deck .top { display: flex; align-items: center; gap: 8px; }
-    .deck .ic { font-size: 1.6rem; }
-    .deck .nm { font-weight: 800; font-size: 1rem; line-height: 1.25; flex: 1; }
-    .deck .ct { font-size: .78rem; color: #6b7280; font-weight: 700; }
-    .deck .parts { display: flex; flex-wrap: wrap; gap: 6px; }
-    .deck .part {
-      padding: 5px 12px; border-radius: 999px; cursor: pointer;
-      background: #f6f3e6; border: 2px solid #e2dcc4; font-weight: 800; font-size: .85rem;
-    }
-    .deck .part:hover { border-color: var(--terracotta); }
-    .deck .part.done { background: #e9f4ee; border-color: var(--sage); }
-    .deck .part.done::after { content: ' ✓'; color: #3f7f5f; }
-    .deck.special { border-style: dashed; border-color: #e5a3a3; background: #fff9f7; }
 
     .c-play { width: 100%; max-width: 760px; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
     .c-status { width: 100%; display: flex; justify-content: space-between; color: #fff; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
@@ -502,7 +531,12 @@
       padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
     }
     .screen.fit .topbar, .screen.fit .g-hud { flex: none; margin-bottom: 6px; }
-    #s-game .g-bottom { flex: none; }
+    /* うえ半分 … アニメーション、した半分 … こたえと キーボード */
+    #s-game .field { flex: 1 1 0; min-height: 120px; }
+    #s-game .g-bottom { flex: 1 1 0; justify-content: center; gap: calc(var(--k) * .18); }
+    #s-game .typebox .q { font-size: max(1.05rem, calc(var(--k) * .7)); }
+    #s-game .typebox .spell { font-size: max(1.3rem, calc(var(--k) * .95)); }
+    #s-game .typebox .hintnote { font-size: max(.75rem, calc(var(--k) * .3)); }
     /* ゲーム中は 数字の だんを はぶく（英語は アルファベットだけ うつ） */
     #s-game .kb-row:first-child { display: none; }
     @media (max-height: 560px) {
@@ -531,6 +565,22 @@
       <path d="M40 22 v4 M50 19 v4 M60 22 v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
       <path d="M86 18 q4 -5 0 -10 M94 22 q4 -5 0 -10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
     </symbol>
+    <!-- おんたまブラスター：まえから 見たところ（はじまる まえに ふりむいて ニコニコ） -->
+    <symbol id="blaster-front" viewBox="0 0 100 120">
+      <g transform="rotate(28 68 74)">
+        <path d="M59 14 h18 l3 60 h-24z" fill="#E07A5F" stroke="#3D405B" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="55" y="8" width="26" height="11" rx="5" fill="#F2CC8F" stroke="#3D405B" stroke-width="3"/>
+      </g>
+      <path d="M50 58 C76 58 88 82 88 98 C88 116 72 124 50 124 C28 124 12 116 12 98 C12 82 24 58 50 58Z" fill="#FFFDF6" stroke="#3D405B" stroke-width="3"/>
+      <path d="M16 84 Q50 72 84 84 L86 92 Q50 80 14 92Z" fill="#E07A5F" stroke="#3D405B" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="50" cy="80" r="4" fill="#F2CC8F" stroke="#3D405B" stroke-width="1.8"/>
+      <path d="M32 100 q5 -7 10 0 M58 100 q5 -7 10 0" fill="none" stroke="#3D405B" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="27" cy="107" rx="6" ry="3.6" fill="#F4A9A0" opacity=".85"/>
+      <ellipse cx="73" cy="107" rx="6" ry="3.6" fill="#F4A9A0" opacity=".85"/>
+      <path d="M42 106 Q50 106 58 106 Q57 116 50 116 Q43 116 42 106Z" fill="#C8574A" stroke="#3D405B" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M8 50 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2z" fill="#F2CC8F"/>
+      <path d="M90 40 l1.5 -4.5 l1.5 4.5 l4.5 1.5 l-4.5 1.5 l-1.5 4.5 l-1.5 -4.5 l-4.5 -1.5z" fill="#F2CC8F"/>
+    </symbol>
     <!-- おんたまブラスター：ハチマキの おんたまを うしろから 見たところ -->
     <symbol id="blaster" viewBox="0 0 100 120">
       <path d="M38 8 h24 l4 62 h-32z" fill="#E07A5F" stroke="#3D405B" stroke-width="3" stroke-linejoin="round"/>
@@ -541,8 +591,6 @@
       <path d="M16 84 Q50 74 84 84 L86 93 Q50 83 14 93Z" fill="#E07A5F" stroke="#3D405B" stroke-width="2.5" stroke-linejoin="round"/>
       <path d="M50 86 q-14 6 -24 22 M50 86 q12 8 18 24" fill="none" stroke="#E07A5F" stroke-width="6" stroke-linecap="round"/>
       <circle cx="50" cy="86" r="5" fill="#E07A5F" stroke="#3D405B" stroke-width="2.5"/>
-      <ellipse cx="20" cy="70" rx="7" ry="9" fill="#FFFDF6" stroke="#3D405B" stroke-width="2.5" transform="rotate(-30 20 70)"/>
-      <ellipse cx="80" cy="70" rx="7" ry="9" fill="#FFFDF6" stroke="#3D405B" stroke-width="2.5" transform="rotate(30 80 70)"/>
     </symbol>
   </svg>
 
@@ -609,7 +657,7 @@
 
       <div class="group">
         <div class="label">① たんごの はんい <small id="g-range-info"></small></div>
-        <div class="chips" id="g-cats"></div>
+        <div class="tiles" id="g-cats"></div>
       </div>
       <div class="group">
         <div class="label">② ヒント</div>
@@ -643,7 +691,10 @@
     <div class="field" id="field">
       <canvas class="bg" id="g-bg" aria-hidden="true"></canvas>
       <canvas class="fx" id="g-fx" aria-hidden="true"></canvas>
-      <div class="gunner" id="gunner"><svg viewBox="0 0 100 120" aria-hidden="true"><use href="#blaster"/></svg></div>
+      <div class="gunner" id="gunner"><div class="gflip">
+        <svg class="g-back" viewBox="0 0 100 120" aria-hidden="true"><use href="#blaster"/></svg>
+        <svg class="g-front" viewBox="0 0 100 120" aria-hidden="true"><use href="#blaster-front"/></svg>
+      </div></div>
     </div>
     <div class="paper g-bottom">
       <div class="typebox" id="typebox">
@@ -697,7 +748,7 @@
         </div>
       </div>
       <div class="group">
-        <div class="label">カードの たば</div>
+        <div class="label wrap">カードの たば <small class="sub">（タップで 15まい。まだ おぼえていない たんごから でるよ）</small></div>
         <div class="decks" id="decks"></div>
       </div>
     </div>
@@ -775,6 +826,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205b"></script>
+  <script src="./app.js?v=20261206b"></script>
 </body>
 </html>

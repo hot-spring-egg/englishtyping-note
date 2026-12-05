@@ -447,7 +447,7 @@
     clone:  { name: '👥 ぶんしんボス', n: 3, travel: 1.6, back: 0 }
   };
   var SD_BOSS_EVERY = 10;      // サドンデス：10たんごごとに ボス
-  var SD_LIVES = 3;            // サドンデス：3かい ミスで おわり
+  var SD_LIVES = 3;            // サドンデス：たんごを 3かい とおすと おわり
   var ROUND_WORDS = 20;        // 1かいで でる たんご（ボスの 3つを ふくむ）
   var BOSS_WORDS = 3;
 
@@ -561,7 +561,7 @@
       hint: opts.hint === 'on', speedKey: opts.speed, sp: SPEEDS[opts.speed], label: opts.label,
       weakMode: !!opts.weakMode, catKey: opts.catKey, sudden: sudden,
       queue: sudden ? [] : buildRound(opts.pool), blocks: [], fx: [], beams: [], cracks: [],
-      pool: opts.pool, src: [], sdUntilBoss: SD_BOSS_EVERY, bossCycle: ['normal'], bossKills: 0, lastMissT: -9, cloneGroup: null,
+      pool: opts.pool, src: [], sdUntilBoss: SD_BOSS_EVERY, bossCycle: ['normal'], bossKills: 0, cloneGroup: null,
       total: sudden ? 0 : ROUND_WORDS, processed: 0, smashed: 0, hearts: sudden ? SD_LIVES : 3,
       score: 0, combo: 0, maxCombo: 0, okKeys: 0, missKeys: 0, missBy: {},
       missedWords: [], level: 1, spawnIn: 0.4, running: false, time: 0, target: null,
@@ -888,12 +888,6 @@
       b.missed = true;
       if (G.combo) setCombo(0);
       SFX.miss();
-      if (G.sudden && G.time - G.lastMissT > 0.5) {   // サドンデス：まちがえた キーも ミス 1かい（つづけて おしても 1かい）
-        G.lastMissT = G.time;
-        G.hearts = Math.max(0, G.hearts - 1);
-        G.hurtA = Math.max(G.hurtA, 0.55);
-        shake();
-      }
       Dock.flash(k, 'wrong', 300);
       b.el.classList.remove('miss'); void b.el.offsetWidth; b.el.classList.add('miss');
       if (!b.hintShown) {   // ヒントなし：まちがえたら こたえを みせる（とくてんは ふつうに なる）

@@ -15,8 +15,8 @@
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
 
   <!-- ファイルを なおしたら ?v= を かえる（ふるい app.js が キャッシュに のこって くみあわせが くるわないように） -->
-  <script src="./ontamaScore.js?v=20261207a"></script>
-  <script src="./words.js?v=20261207a"></script>
+  <script src="./ontamaScore.js?v=20261207b"></script>
+  <script src="./words.js?v=20261207b"></script>
 
   <style>
     /* =================================================================
@@ -255,6 +255,8 @@
       background: linear-gradient(180deg, #161a33, #2c3056 30%, #2a2d4c 30%, #3b3f63);
       transition: box-shadow .3s;
     }
+    /* フィールドの 中の かさなり順は フィールドの 中だけで きめる（カウントダウンなどが いつも うえに くるように） */
+    .field { isolation: isolate; }
     .field canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
     .field .bg { z-index: 0; }
     .field .fx { z-index: 150; }
@@ -831,6 +833,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261207a"></script>
+  <script src="./app.js?v=20261207b"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>エイタンノート</title>
-  <meta name="description" content="小学校で ならう 英単語 700語を、タイピングゲームと 単語カードで おぼえる おんたまドリルの 英語アプリ。せまってくる 英単語の いみを ローマ字で うって くだこう！">
+  <meta name="description" content="小学校で ならう 英単語 700語を、タイピングゲームと 単語カードで おぼえる おんたまドリルの 英語アプリ。せまってくる 和訳を 見て、英語を タイピングして くだこう！">
   <meta name="theme-color" content="#3D405B">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="./favicon.png">
@@ -197,7 +197,7 @@
     }
     .opt small { display: block; font-size: .75rem; color: #6b7280; font-weight: 700; margin-top: 2px; }
     .opt.on { border-color: var(--sage); background: #e9f4ee; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; padding: 2px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
     .chip {
       display: inline-flex; align-items: center; gap: 4px;
       padding: 6px 12px; border-radius: 999px; cursor: pointer;
@@ -355,13 +355,15 @@
 
     .g-bottom { width: 100%; max-width: 1000px; margin-top: 8px; padding: 8px 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .typebox { display: flex; flex-direction: column; align-items: center; min-height: 3.6em; justify-content: center; }
-    .typebox .q { font-size: clamp(1.1rem, 3.4vw, 1.7rem); font-weight: 800; letter-spacing: .06em; line-height: 1.2; }
+    .typebox .q { font-size: clamp(1.1rem, 3.4vw, 1.7rem); font-weight: 800; letter-spacing: .06em; line-height: 1.2; min-height: 1.2em; }
+    .blank { display: inline-block; margin: 0 .06em; }
     .typebox .q .done { color: var(--sage); }
-    .typebox .roma { font-size: clamp(1rem, 3vw, 1.5rem); font-weight: 800; letter-spacing: .14em; color: #b9b5a2; min-height: 1.3em; }
-    .typebox .roma .done { color: var(--sage); }
-    .typebox .roma .cur { color: var(--c, var(--navy)); border-bottom: 4px solid var(--c, var(--navy)); }
-    .typebox .roma.miss { animation: shake .3s; }
-    .typebox .hintnote { font-size: .8rem; color: #9ca3af; font-weight: 700; }
+    .typebox .spell { font-size: clamp(1.4rem, 4.2vw, 2.2rem); font-weight: 800; letter-spacing: .12em; white-space: pre; color: #b9b5a2; min-height: 1.3em; }
+    .typebox .spell .done { color: var(--sage); }
+    .typebox .spell .cur { color: var(--c, var(--navy)); border-bottom: 4px solid var(--c, var(--navy)); }
+    .typebox .spell.miss { animation: shake .3s; }
+    .typebox .q .kana { font-size: .62em; color: #8a8670; margin-left: 4px; letter-spacing: .02em; }
+    .typebox .hintnote { font-size: .8rem; color: #9ca3af; font-weight: 700; min-height: 1.3em; }
     @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
     .countdown {
@@ -545,6 +547,8 @@
     }
     .screen.fit .topbar, .screen.fit .g-hud { flex: none; margin-bottom: 6px; }
     #s-game .g-bottom { flex: none; }
+    /* ゲーム中は 数字の だんを はぶく（英語は アルファベットだけ うつ） */
+    #s-game .kb-row:first-child { display: none; }
     @media (max-height: 560px) {
       .typebox { min-height: 0; }
       .typebox .hintnote { display: none; }
@@ -608,7 +612,7 @@
           <span class="pin"></span>
           <span class="emo">☄️</span>
           <span class="name" style="color:var(--terracotta)">ワードブレイカー</span>
-          <span class="sub">せまってくる 英単語の いみを<br>ローマ字で うって くだけ！</span>
+          <span class="sub">せまってくる 和訳を 見て<br>英語を うって くだけ！</span>
           <span class="badge" style="color:var(--terracotta)" id="badge-best">さいこう 0てん</span>
         </button>
         <button class="paper menu-card" type="button" data-act="cards">
@@ -643,7 +647,7 @@
     <div class="paper setup">
       <div class="tape terra"></div>
       <h2>☄️ ワードブレイカー</h2>
-      <p class="desc">ひだりの きちへ せまってくる 英単語の <b>いみ</b> を ローマ字で うとう。<br>
+      <p class="desc">ひだりの きちへ せまってくる <b>和訳</b>（年・犬…）を 見て、<b>英語</b>（year・dog…）を うとう。<br>
         1もじ うつごとに ビームが あたって、さいごまで うつと <b>こなごな！</b><br>
         <small>🔥 ノーミスで 5れんぞく → フィーバー×2、10れんぞく → ×3 ／ ✨きんの ブロックは 2ばい ／ さいごは 3つの たんごで たおす <b>ボス</b>！</small></p>
 
@@ -652,21 +656,14 @@
         <div class="chips" id="g-cats"></div>
       </div>
       <div class="group">
-        <div class="label">② こたえかた</div>
-        <div class="opts" id="g-mode">
-          <button class="opt" type="button" data-mode="ja">🇯🇵 いみを うつ<small>year → とし（toshi）</small></button>
-          <button class="opt" type="button" data-mode="en">🔤 英語を うつ<small>年 → year（つづりの れんしゅう）</small></button>
-        </div>
-      </div>
-      <div class="group">
-        <div class="label">③ ヒント</div>
+        <div class="label">② ヒント</div>
         <div class="opts" id="g-hint">
-          <button class="opt" type="button" data-hint="on">💡 ヒントあり<small>こたえが ブロックに でる</small></button>
-          <button class="opt" type="button" data-hint="off">🔥 ヒントなし<small>とくてん 2ばい！ まちがえると でる</small></button>
+          <button class="opt" type="button" data-hint="on">💡 ヒントあり<small>つづりが でる（year）</small></button>
+          <button class="opt" type="button" data-hint="off">🔥 ヒントなし<small>もじの かずだけ（_ _ _ _）。とくてん 2ばい！</small></button>
         </div>
       </div>
       <div class="group">
-        <div class="label">④ スピード</div>
+        <div class="label">③ スピード</div>
         <div class="opts" id="g-speed">
           <button class="opt" type="button" data-speed="slow">🐢 ゆっくり</button>
           <button class="opt" type="button" data-speed="normal">🐇 ふつう</button>
@@ -694,7 +691,7 @@
     <div class="paper g-bottom">
       <div class="typebox" id="typebox">
         <div class="q" id="t-q"></div>
-        <div class="roma" id="t-roma"></div>
+        <div class="spell" id="t-spell"></div>
         <div class="hintnote" id="t-note"></div>
       </div>
       <div class="kb-slot"></div>
@@ -788,10 +785,6 @@
       <div class="weak-list" id="weak-list"></div>
       <div class="kb-slot"></div>
       <p class="sample" id="weak-sample"></p>
-      <div class="opts" id="w-mode" style="width:100%;max-width:520px">
-        <button class="opt" type="button" data-mode="ja">🇯🇵 いみを うつ</button>
-        <button class="opt" type="button" data-mode="en">🔤 英語を うつ</button>
-      </div>
       <div class="actions" style="width:100%">
         <button class="btn mustard" type="button" data-act="weak-start" id="weak-start">☄️ にがてキーで ゲーム</button>
         <button class="btn navy" type="button" data-act="weak-words" id="weak-words">🃏 にがて たんごカード</button>

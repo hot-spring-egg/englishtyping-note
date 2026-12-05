@@ -1,7 +1,7 @@
 /* =====================================================================
  *  エイタンノート（おんたまドリル）
  *  ---------------------------------------------------------------------
- *  1. たんごの データ        2. キーボード        3. ローマ字の よみとり
+ *  1. たんごの データ        2. キーボード        3. 英語の つづりの よみとり
  *  4. きろく                 5. おと・はつおん    6. 画面の きりかえ
  *  7. タイトル               8. ワードブレイカー  9. けっか
  *  10. たんごカード          11. にがてキー       12. キー入力・ボタン
@@ -69,7 +69,7 @@
     row.style.paddingLeft = 'calc(var(--k) * ' + r.off + ')';
     r.keys.split('').forEach(function (k) {
       var el = document.createElement('div');
-      el.className = 'key' + (k === 'f' || k === 'j' ? ' bump' : '') + (ri === 0 && k !== '-' ? ' dim' : '');
+      el.className = 'key' + (k === 'f' || k === 'j' ? ' bump' : '') + (ri === 0 ? ' dim' : '');
       el.dataset.f = fingerNum(KEYINFO[k].f);
       el.dataset.k = k;
       var s = document.createElement('span');
@@ -117,103 +117,16 @@
   };
 
   /* =================================================================
-   *  3. ローマ字の よみとり（タイピングノートの しくみを ひろげたもの）
-   *     し=shi/si、ん=n/nn、っ=子音2つ/xtu、ティ=thi など よくある うちかたを みとめる
+   *  3. 英語の つづりの よみとり
+   *     大文字・小文字は くべつしない。スペース・' - . は うたなくても じどうで とばす
    * ================================================================= */
-  var KANA = {
-    'あ':'a','い':'i','う':'u|wu','え':'e','お':'o',
-    'か':'ka|ca','き':'ki','く':'ku|cu','け':'ke','こ':'ko|co',
-    'さ':'sa','し':'shi|si|ci','す':'su','せ':'se|ce','そ':'so',
-    'た':'ta','ち':'chi|ti','つ':'tsu|tu','て':'te','と':'to',
-    'な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
-    'は':'ha','ひ':'hi','ふ':'fu|hu','へ':'he','ほ':'ho',
-    'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
-    'や':'ya','ゆ':'yu','よ':'yo',
-    'ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro',
-    'わ':'wa','を':'wo',
-    'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go',
-    'ざ':'za','じ':'ji|zi','ず':'zu','ぜ':'ze','ぞ':'zo',
-    'だ':'da','ぢ':'di','づ':'du','で':'de','ど':'do',
-    'ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo',
-    'ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po',
-    'ゔ':'vu',
-    'ぁ':'xa|la','ぃ':'xi|li','ぅ':'xu|lu','ぇ':'xe|le','ぉ':'xo|lo',
-    'ゃ':'xya|lya','ゅ':'xyu|lyu','ょ':'xyo|lyo',
-    'ー':'-'
-  };
-  var YOUON = {   // きゃ → ky + a
-    'き':'ky','し':'sh|sy','ち':'ch|ty|cy','に':'ny','ひ':'hy','み':'my','り':'ry',
-    'ぎ':'gy','じ':'j|zy|jy','び':'by','ぴ':'py'
-  };
-  var SMALL = { 'ゃ':'a','ゅ':'u','ょ':'o' };
-  var SMALL_V = { 'ぁ':1,'ぃ':1,'ぅ':1,'ぇ':1,'ぉ':1 };
-  var PAIR = {    // ティ・フォ など ちいさい あいうえおの くみあわせ
-    'てぃ':'thi','でぃ':'dhi','てゅ':'thu','でゅ':'dhu','とぅ':'twu','どぅ':'dwu',
-    'うぃ':'wi|whi','うぇ':'we|whe','うぉ':'who',
-    'ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo','ふゅ':'fyu',
-    'しぇ':'she|sye','じぇ':'je|zye|jye','ちぇ':'che|tye|cye',
-    'ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo','つぁ':'tsa'
-  };
-
-  function toHira(s) {
-    return s.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
-  }
-  function kanaOpts(c) {
-    if (/[A-Za-z]/.test(c)) return [c.toLowerCase()];
-    return (KANA[c] || c).split('|');
-  }
-
-  // ことば → うちかたの まとまり（units）の ならび
-  function tokenize(word) {
-    var h = toHira(word), units = [], i, c;
-    var shown = word.split('');
-    for (i = 0; i < h.length; i++) {
-      c = h.charAt(i);
-      var nx = h.charAt(i + 1);
-      var opts;
-      if (PAIR[c + nx]) {
-        opts = PAIR[c + nx].split('|');
-        kanaOpts(c).forEach(function (b) { kanaOpts(nx).forEach(function (s) { opts.push(b + s); }); });
-        units.push({ kana: shown[i] + shown[i + 1], opts: opts });
-        i++;
-      } else if (SMALL[nx] && YOUON[c]) {
-        opts = YOUON[c].split('|').map(function (p) { return p + SMALL[nx]; });
-        kanaOpts(c).forEach(function (b) { kanaOpts(nx).forEach(function (s) { opts.push(b + s); }); });
-        units.push({ kana: shown[i] + shown[i + 1], opts: opts });
-        i++;
-      } else if (c === 'っ' || c === 'ん') {
-        units.push({ kana: shown[i], special: c });
-      } else {
-        units.push({ kana: shown[i], opts: kanaOpts(c) });
-      }
-    }
-    // っ と ん は うしろの もじで うちかたが かわるので あとから きめる
-    for (i = units.length - 1; i >= 0; i--) {
-      var u = units[i], next = units[i + 1];
-      if (u.special === 'ん') {
-        u.opts = ['nn', 'xn'];
-        var canSingle = next && next.opts.every(function (o) { return 'aiueony'.indexOf(o.charAt(0)) < 0; });
-        if (canSingle) u.opts.unshift('n');
-      } else if (u.special === 'っ') {
-        if (next && next.opts.some(function (o) { return 'aiueon-'.indexOf(o.charAt(0)) < 0; })) {
-          var merged = [];
-          next.opts.forEach(function (o) { if ('aiueon-'.indexOf(o.charAt(0)) < 0) merged.push(o.charAt(0) + o); });
-          next.opts.forEach(function (o) { merged.push('xtu' + o, 'ltu' + o, 'xtsu' + o); });
-          units.splice(i, 2, { kana: u.kana + next.kana, opts: merged });
-        } else {
-          u.opts = ['xtu', 'ltu', 'xtsu'];
-        }
-      }
-    }
-    return units;
-  }
   // 英語の つづり：アルファベットだけ うつ（スペース・' - . は じどうで とばす）
   function letterUnits(en) {
     return en.toLowerCase().split('').filter(function (c) { return c >= 'a' && c <= 'z'; })
       .map(function (c) { return { kana: c, opts: [c] }; });
   }
 
-  // 1つの こたえを うちすすめる しくみ
+  // 1つの こたえを うちすすめる しくみ（タイピングノートの しくみを そのまま つかう）
   function Task(units, label) {
     this.units = units; this.label = label;
     this.ui = 0; this.buf = ''; this.typed = [];
@@ -269,7 +182,7 @@
   };
   Task.prototype.length = function () { return this.clone().guide().rest.length; };
 
-  // いくつかの こたえ（とし／ねん など）を どうじに みて、うった もじに あうものだけ のこす
+  // いくつかの こたえ（見る → look / watch など）を どうじに みて、うった もじに あうものだけ のこす
   function Multi(tasks) { this.tasks = tasks; this.all = tasks; }
   Multi.prototype.primary = function () { return this.tasks[0]; };
   Multi.prototype.done = function () { return this.tasks.some(function (t) { return t.done(); }); };
@@ -288,20 +201,12 @@
     return g.done.length / Math.max(1, g.done.length + g.rest.length);
   };
   // あたらしい こたえを つくる
-  function makeAnswer(w, mode) {
-    if (mode === 'en') {
-      var ens = [w.en].concat((SAME_JA[w.ja] || []).filter(function (e) { return e !== w.en; }));
-      return new Multi(ens.map(function (e) { return new Task(letterUnits(e), e); }));
-    }
-    return new Multi(w.yomi.map(function (y) { return new Task(tokenize(y), y); }));
+  function makeAnswer(w) {
+    var ens = [w.en].concat((SAME_JA[w.ja] || []).filter(function (e) { return e !== w.en; }));
+    return new Multi(ens.map(function (e) { return new Task(letterUnits(e), e); }));
   }
-  // にがてキーを さがすための 「ふつうの うちかた」
-  var romaCache = {};
-  function mainKeys(w, mode) {
-    var key = mode + w.id;
-    if (!(key in romaCache)) romaCache[key] = makeAnswer(w, mode).primary().guide().rest;
-    return romaCache[key];
-  }
+  // にがてキーを さがすための つづり（アルファベットだけ）
+  function mainKeys(w) { return w.en.toLowerCase().replace(/[^a-z]/g, ''); }
 
   /* =================================================================
    *  4. きろく（このノート専用。ポータルの スコアとは べつ）
@@ -314,7 +219,7 @@
       weakWords: {},     // id → まちがえた かず
       keys: {},          // キー → [せいかい, まちがい]
       decks: {},         // カードの たばごとの きろく
-      prefs: { mode: 'ja', hint: 'on', speed: 'slow', cat: 'all', dir: 'en', order: 'seq' },
+      prefs: { hint: 'on', speed: 'slow', cat: 'all', dir: 'en', order: 'seq' },
       settings: { sound: true, voice: true, autoSay: true, kb: true }
     };
   }
@@ -494,7 +399,7 @@
    * ================================================================= */
   function renderTitle() {
     var best = 0;
-    Object.keys(save.best).forEach(function (k) { best = Math.max(best, save.best[k] || 0); });
+    Object.keys(save.best).forEach(function (k) { if (k.indexOf('en-') === 0) best = Math.max(best, save.best[k] || 0); });
     $('badge-best').textContent = 'さいこう ' + best + 'てん';
     var kn = knownCount();
     $('badge-known').textContent = 'おぼえた ' + kn + ' / ' + WORDS.length;
@@ -550,12 +455,11 @@
     });
     if (poolFor(p.cat).length < 3) p.cat = 'all';
     $('g-range-info').textContent = '（' + catLabel(p.cat) + '）';
-    [['g-mode', 'mode'], ['g-hint', 'hint'], ['g-speed', 'speed']].forEach(function (pair) {
+    [['g-hint', 'hint'], ['g-speed', 'speed']].forEach(function (pair) {
       Array.prototype.forEach.call($(pair[0]).children, function (b) { b.classList.toggle('on', b.dataset[pair[1]] === p[pair[1]]); });
     });
-    var mname = { ja: 'いみ', en: '英語' };
-    $('g-bests').textContent = '🏆 さいこう（' + mname[p.mode] + '）… ' + ['slow', 'normal', 'fast'].map(function (s) {
-      return SPEEDS[s].label + ' ' + (save.best[p.mode + '-' + s] || 0) + 'てん';
+    $('g-bests').textContent = '🏆 さいこう … ' + ['slow', 'normal', 'fast'].map(function (s) {
+      return SPEEDS[s].label + ' ' + (save.best['en-' + s] || 0) + 'てん';
     }).join('　');
   }
 
@@ -580,13 +484,13 @@
 
   var countingDown = false;
   function startGame(opts) {
-    // opts: { pool, label, mode, hint, speed }
+    // opts: { pool, label, hint, speed }
     if (opts.pool.length < 1) return;
     show('game');
     Array.prototype.forEach.call(fieldEl.querySelectorAll('.block, .shard, .bolt, .floaty, .learn, .banner, .flash'), function (e) { e.remove(); });
     fieldEl.classList.remove('fever', 'danger');
     G = {
-      mode: opts.mode, hint: opts.hint === 'on', speedKey: opts.speed, sp: SPEEDS[opts.speed], label: opts.label,
+      hint: opts.hint === 'on', speedKey: opts.speed, sp: SPEEDS[opts.speed], label: opts.label,
       weakMode: !!opts.weakMode, catKey: opts.catKey,
       queue: buildRound(opts.pool), blocks: [], parts: [],
       total: ROUND_WORDS, processed: 0, smashed: 0, hearts: 3,
@@ -637,7 +541,7 @@
   }
   function laneY(lane, h) {
     lane = Math.min(lane, G.lanes.length - 1);
-    return 8 + G.laneH * lane + Math.max(0, (G.laneH - h) / 2);
+    return Math.max(6, Math.min(G.h - h - 8, 8 + G.laneH * lane + Math.max(0, (G.laneH - h) / 2)));
   }
 
   function levelParams() {
@@ -645,13 +549,13 @@
     return { travel: G.sp.travel * (1 - 0.07 * (lv - 1)), gap: G.sp.gap * (1 - 0.1 * (lv - 1)), maxActive: Math.min(4, 1 + lv) };
   }
 
-  function wordQuestion(w) { return G.mode === 'en' ? jaShort(w) : w.en; }
 
   function spawnBlock() {
+    if (fieldEl.clientHeight !== G.h || fieldEl.clientWidth !== G.w) measureField();
     var spec = G.queue.shift();
     var b = { spec: spec, wi: 0, kind: spec.kind, alive: true };
     b.word = spec.words[0];
-    b.ans = makeAnswer(b.word, G.mode);
+    b.ans = makeAnswer(b.word);
     b.hintShown = G.hint;
     var el = document.createElement('div');
     el.className = 'block' + (b.kind !== 'normal' ? ' ' + b.kind : '');
@@ -687,9 +591,7 @@
 
   // ブロックの 文字を かきかえる
   function fillBlock(b) {
-    b.el.querySelector('.word').textContent = wordQuestion(b.word);
-    if (G.mode === 'en') b.el.querySelector('.word').classList.remove('en');
-    else b.el.querySelector('.word').classList.add('en');
+    b.el.querySelector('.word').textContent = jaShort(b.word);   // せまってくるのは 和訳
     renderBlockYomi(b);
     if (b.kind === 'boss') {
       var hp = b.el.querySelector('.hp');
@@ -704,26 +606,21 @@
   function renderBlockYomi(b) {
     var y = b.el.querySelector('.yomi');
     y.textContent = '';
-    if (!b.hintShown) { y.textContent = G.mode === 'en' ? blanks(b.word.en) : '？'; return; }
     var t = b.ans.primary();
-    if (G.mode === 'en') { y.appendChild(enProgress(t.label, t.ui)); return; }
-    t.units.forEach(function (u, i) {
-      var s = document.createElement('span');
-      s.textContent = u.kana;
-      if (i < t.ui) s.className = 'done';
-      y.appendChild(s);
-    });
+    y.classList.add('en');
+    y.appendChild(enProgress(t.label, t.ui, false, !b.hintShown));
   }
-  function blanks(en) { return en.replace(/[A-Za-z]/g, '＿').replace(/＿(?=＿)/g, '＿ '); }
   // 英語の つづり：うった ところまで 色を かえる（アルファベット いがいは そのまま）
-  function enProgress(en, doneLetters, curColor) {
+  // masked … ヒントなし：まだ うっていない もじは ＿ に する（もじの かずだけ わかる）
+  function enProgress(en, doneLetters, curColor, masked) {
     var frag = document.createDocumentFragment(), n = 0;
     en.split('').forEach(function (c) {
       var s = document.createElement('span');
       s.textContent = c;
       if (/[A-Za-z]/.test(c)) {
-        if (n < doneLetters) s.className = 'done';
-        else if (n === doneLetters && curColor) { s.className = 'cur'; }
+        if (masked && n >= doneLetters) { s.textContent = '_'; s.classList.add('blank'); }
+        if (n < doneLetters) s.classList.add('done');
+        else if (n === doneLetters && curColor) s.classList.add('cur');
         n++;
       } else if (n <= doneLetters) s.className = 'done';
       frag.appendChild(s);
@@ -756,6 +653,9 @@
         G.spawnIn = lp.gap * (0.85 + Math.random() * 0.3);
       }
     }
+
+    // フィールドの 大きさが かわったら（画面の 向き・下の わくの 高さ など）はかりなおす
+    if (fieldEl.clientHeight !== G.h || fieldEl.clientWidth !== G.w) measureField();
 
     // うごかす
     var danger = false;
@@ -803,9 +703,9 @@
 
   // した の わく：いま うっている こたえ
   function renderTypebox(missed) {
-    var q = $('t-q'), roma = $('t-roma'), note = $('t-note');
+    var q = $('t-q'), spell = $('t-spell'), note = $('t-note');
     var b = G && G.target;
-    q.textContent = ''; roma.textContent = ''; note.textContent = '';
+    q.textContent = ''; spell.textContent = ''; note.textContent = '';
     if (!b) {
       if (G && G.running) note.textContent = 'つぎの ブロックが くるよ…';
       Dock.setTarget(null);
@@ -814,40 +714,20 @@
     var t = b.ans.primary();
     var exp = b.ans.expected();
     var color = exp ? keyColor(exp) : 'var(--navy)';
-    roma.style.setProperty('--c', color);
-    if (G.mode === 'en') {
-      q.textContent = jaShort(b.word);
-      if (b.hintShown) {
-        roma.classList.add('en');
-        roma.appendChild(enProgress(t.label, t.ui, true));
-      } else {
-        var typed = t.guide().done;
-        roma.textContent = typed + '▁';
-        note.textContent = '英語で うとう（まちがえると ヒントが でるよ）';
-      }
-    } else {
-      if (b.hintShown) {
-        t.units.forEach(function (u, i) {
-          var s = document.createElement('span');
-          s.textContent = u.kana;
-          if (i < t.ui) s.className = 'done';
-          q.appendChild(s);
-        });
-        var g = t.guide();
-        roma.innerHTML = '<span class="done"></span><span class="cur"></span><span class="rest"></span>';
-        roma.children[0].textContent = g.done;
-        roma.children[1].textContent = g.rest.charAt(0);
-        roma.children[2].textContent = g.rest.slice(1);
-        if (b.ans.all.length > 1) note.textContent = 'ほかの いみで うっても OK（' + b.ans.all.slice(1, 4).map(function (x) { return x.label; }).join('・') + '）';
-      } else {
-        q.classList.add('en');
-        q.textContent = b.word.en + ' の いみは？';
-        roma.textContent = t.guide().done + '▁';
-        note.textContent = 'ローマ字で うとう（まちがえると ヒントが でるよ）';
-      }
+    spell.style.setProperty('--c', color);
+    q.textContent = jaShort(b.word);
+    if (/[一-龥]/.test(q.textContent)) {   // かんじには よみを そえる
+      var k = document.createElement('small');
+      k.className = 'kana';
+      k.textContent = '（' + b.word.yomi[0] + '）';
+      q.appendChild(k);
     }
-    roma.classList.remove('miss');
-    if (missed) { void roma.offsetWidth; roma.classList.add('miss'); }
+    spell.classList.add('en');
+    spell.appendChild(enProgress(t.label, t.ui, true, !b.hintShown));
+    if (!b.hintShown) note.textContent = '英語で うとう（' + mainKeys(b.word).length + 'もじ。まちがえると こたえが でるよ）';
+    else if (b.ans.all.length > 1) note.textContent = 'おなじ いみの ' + b.ans.all.slice(1, 4).map(function (x) { return x.label; }).join('・') + ' でも OK';
+    spell.classList.remove('miss');
+    if (missed) { void spell.offsetWidth; spell.classList.add('miss'); }
     Dock.setTarget(b.hintShown ? exp : null);
   }
 
@@ -911,7 +791,7 @@
     if (clean) markGood(w); else markWeak(w);
     b.missed = false;
     sayEn(w.en);
-    learn(w.en + ' ＝ ' + jaShort(w), false);
+    learn(jaShort(w) + ' ＝ ' + w.en, false);
     floaty(b, '+' + pts);
     if (b.kind === 'gold') SFX.gold();
 
@@ -919,7 +799,7 @@
       // ボス：つぎの たんごへ。すこし うしろへ ふっとぶ
       b.wi++;
       b.word = b.spec.words[b.wi];
-      b.ans = makeAnswer(b.word, G.mode);
+      b.ans = makeAnswer(b.word);
       b.hintShown = G.hint;
       b.x = Math.min(G.w - b.w - 6, b.x + G.w * 0.14);
       b.el.dataset.crack = b.wi;
@@ -954,7 +834,7 @@
     setCombo(0);
     SFX.crash();
     sayEn(b.word.en);
-    learn('💥 ' + b.word.en + ' ＝ ' + jaShort(b.word) + '（' + (G.mode === 'en' ? b.word.en : b.word.yomi[0]) + '）', true);
+    learn('💥 ' + jaShort(b.word) + ' ＝ ' + b.word.en, true);
     shatter(b, 10);
     b.el.remove();
     baseEl.classList.remove('hurt'); void baseEl.offsetWidth; baseEl.classList.add('hurt');
@@ -1054,7 +934,7 @@
     fieldEl.classList.remove('danger');
     Dock.setTarget(null);
     var g = G;
-    var bestKey = g.mode + '-' + g.speedKey;
+    var bestKey = 'en-' + g.speedKey;
     var best = save.best[bestKey] || 0;
     var newRecord = g.score > best;
     if (newRecord) save.best[bestKey] = g.score;
@@ -1098,14 +978,14 @@
   }
   function replayGame(g) {
     if (g.weakMode) startWeakGame();
-    else startGame({ pool: poolFor(g.catKey), label: g.label, mode: g.mode, hint: g.hint ? 'on' : 'off', speed: g.speedKey, catKey: g.catKey });
+    else startGame({ pool: poolFor(g.catKey), label: g.label, hint: g.hint ? 'on' : 'off', speed: g.speedKey, catKey: g.catKey });
   }
   function startGameFromPrefs() {
     var p = save.prefs;
     var pool = poolFor(p.cat);
     if (pool.length < 3) { p.cat = 'all'; pool = WORDS; }
     persist();
-    startGame({ pool: pool, label: catLabel(p.cat), mode: p.mode, hint: p.hint, speed: p.speed, catKey: p.cat });
+    startGame({ pool: pool, label: catLabel(p.cat), hint: p.hint, speed: p.speed, catKey: p.cat });
   }
 
   /* =================================================================
@@ -1440,7 +1320,7 @@
       actions: [
         { text: 'もういちど', cls: 'btn terra', fn: function () { startCards(c.words, c.label, c.deckId); } },
         { text: '☄️ ゲームで ちょうせん', cls: 'btn navy', fn: function () {
-          startGame({ pool: c.words, label: c.label, mode: save.prefs.mode, hint: missed.length ? 'on' : save.prefs.hint, speed: missed.length ? 'slow' : save.prefs.speed, catKey: save.prefs.cat });
+          startGame({ pool: c.words, label: c.label, hint: missed.length ? 'on' : save.prefs.hint, speed: missed.length ? 'slow' : save.prefs.speed, catKey: save.prefs.cat });
         } },
         { text: 'カードの たばへ', cls: 'linkish', fn: function () { show('cards'); } }
       ]
@@ -1483,9 +1363,9 @@
   /* =================================================================
    *  11. にがてキー
    * ================================================================= */
-  function weakPool(mode, keys) {
+  function weakPool(keys) {
     var scored = WORDS.map(function (w) {
-      var s = mainKeys(w, mode), n = 0;
+      var s = mainKeys(w), n = 0;
       keys.forEach(function (k, i) { n += (s.split(k).length - 1) * (keys.length - i); });
       return { w: w, n: n };
     }).filter(function (x) { return x.n > 0; });
@@ -1527,7 +1407,7 @@
         list.appendChild(d);
       });
     }
-    var pool = wk.length ? weakPool(p.mode, wk.map(function (x) { return x.k; })) : [];
+    var pool = wk.length ? weakPool(wk.map(function (x) { return x.k; })) : [];
     var sample = $('weak-sample');
     sample.innerHTML = '';
     if (pool.length) {
@@ -1536,20 +1416,19 @@
         var s = document.createElement('span');
         s.innerHTML = (i ? '、' : '') + '<b class="en"></b>（<span></span>）';
         s.querySelector('b').textContent = w.en;
-        s.lastElementChild.textContent = p.mode === 'en' ? jaShort(w) : w.yomi[0];
+        s.lastElementChild.textContent = jaShort(w);
         sample.appendChild(s);
       });
     }
-    Array.prototype.forEach.call($('w-mode').children, function (b) { b.classList.toggle('on', b.dataset.mode === p.mode); });
     $('weak-start').disabled = !pool.length;
     $('weak-words').disabled = !weakWordList().length;
   }
   function startWeakGame() {
     var wk = weakKeys();
     if (!wk.length) return;
-    var pool = weakPool(save.prefs.mode, wk.map(function (x) { return x.k; }));
+    var pool = weakPool(wk.map(function (x) { return x.k; }));
     if (!pool.length) return;
-    startGame({ pool: pool, label: '🎯 にがてキー', mode: save.prefs.mode, hint: 'on', speed: 'slow', weakMode: true });
+    startGame({ pool: pool, label: '🎯 にがてキー', hint: 'on', speed: 'slow', weakMode: true });
   }
 
   /* =================================================================
@@ -1659,7 +1538,6 @@
     }
     var p = save.prefs, t;
     if ((t = e.target.closest('[data-cat]'))) { p.cat = t.dataset.cat; persist(); renderGameSetup(); }
-    else if ((t = e.target.closest('[data-mode]'))) { p.mode = t.dataset.mode; persist(); if (current === 'weak') renderWeak(); else renderGameSetup(); }
     else if ((t = e.target.closest('[data-hint]'))) { p.hint = t.dataset.hint; persist(); renderGameSetup(); }
     else if ((t = e.target.closest('[data-speed]'))) { p.speed = t.dataset.speed; persist(); renderGameSetup(); }
     else if ((t = e.target.closest('[data-dir]'))) { p.dir = t.dataset.dir; persist(); renderCards(); }
@@ -1667,7 +1545,7 @@
   });
 
   // テスト用（ブラウザの コンソールから よびだせる）
-  window.__ETN = { tokenize: tokenize, makeAnswer: makeAnswer, WORDS: WORDS, CATS: CATS, Task: Task };
+  window.__ETN = { makeAnswer: makeAnswer, WORDS: WORDS, CATS: CATS, Task: Task };
 
   if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
     $('touch-notice').hidden = false;

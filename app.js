@@ -9,6 +9,19 @@
 (function () {
   'use strict';
 
+  // ふるい index.html が キャッシュに のこっていて この app.js と あわないときは、
+  // 1かいだけ あたらしい URL で よみなおす（そのままだと ゲームが うごかない）
+  if (!document.getElementById('g-bg')) {
+    try {
+      if (!sessionStorage.getItem('etn_reloaded')) {
+        sessionStorage.setItem('etn_reloaded', '1');
+        location.replace(location.pathname + '?r=' + Date.now());
+      }
+    } catch (e) { /* よみなおせなくても なにもしない */ }
+    return;
+  }
+  try { sessionStorage.removeItem('etn_reloaded'); } catch (e) { /* なにもしない */ }
+
   /* =================================================================
    *  1. たんごの データ（words.js）
    * ================================================================= */

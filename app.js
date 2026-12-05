@@ -325,6 +325,7 @@
     crash: function () { noise(0.5, 0.3); tone(110, 0.4, 'sawtooth', 0.08, 0, 50); },
     fever: function () { [660, 880, 1175, 1568].forEach(function (f, i) { tone(f, 0.12, 'triangle', 0.12, i * 0.07); }); },
     boss: function () { [220, 196, 220, 196].forEach(function (f, i) { tone(f, 0.18, 'sawtooth', 0.06, i * 0.2); }); },
+    hello: function () { [660, 880, 1175].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.12, i * 0.1); }); },
     count: function () { tone(600, 0.12, 'triangle', 0.12); },
     go: function () { tone(900, 0.3, 'triangle', 0.14); },
     clear: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.14, i * 0.12); }); },
@@ -395,11 +396,13 @@
     }
     var slot = el.querySelector('.kb-slot');
     var w = slot ? slot.clientWidth : el.clientWidth;
-    var field = $('field');
-    var hi = Math.max(14, Math.min(44, Math.floor(w / 12.6))), lo = 12;
+    var field = $('field'), bottom = el.querySelector('.g-bottom');
+    var hi = Math.max(14, Math.min(current === 'game' ? 58 : 44, Math.floor(w / 12.6))), lo = 12;
     function fits(k) {
       el.style.setProperty('--k', k + 'px');
-      return el.scrollHeight <= el.clientHeight + 1 && field.clientHeight >= Math.min(260, window.innerHeight * 0.42);
+      if (el.scrollHeight > el.clientHeight + 1) return false;
+      // ゲームは うえ半分が アニメーション、した半分が こたえと キーボード
+      return current !== 'game' || field.offsetHeight >= bottom.offsetHeight - 12;
     }
     if (!fits(hi)) {
       while (hi - lo > 0.5) {
@@ -531,7 +534,27 @@
     updateHud();
     renderTypebox();
     runLoop(g);
-    countdown(function () { if (G === g) g.running = true; });
+    hello(g, function () {
+      countdown(function () { if (G === g) g.running = true; });
+    });
+  }
+
+  // はじまる まえに おんたまが ふりむいて ニコニコ
+  var HELLO_LINES = ['いくよ！ いっしょに がんばろう！', 'えいごで うちおとそう！', 'まかせて！ ねらいは ばっちり！'];
+  function hello(g, done) {
+    countingDown = true;   // このあいだは キーを うけつけない
+    gunEl.classList.remove('intro'); void gunEl.offsetWidth; gunEl.classList.add('intro');
+    var bub = document.createElement('div');
+    bub.className = 'hello';
+    bub.textContent = HELLO_LINES[rand(HELLO_LINES.length)];
+    fieldEl.appendChild(bub);
+    setTimeout(function () { if (G === g) SFX.hello(); }, 330);
+    setTimeout(function () {
+      bub.remove();
+      gunEl.classList.remove('intro');
+      if (G !== g) { countingDown = false; return; }
+      done();
+    }, 2300);
   }
 
   function countdown(done) {
@@ -1807,6 +1830,11 @@
       var act = b.dataset.act;
       if (act === 'settings') openSettings();
       else if (act === 'close-settings') closeSettings();
+      else if (act === 'gsetup' && current === 'title') {
+        // タイトルから ひらいたときは、いつも「ヒントあり・ゆっくり」から はじめる
+        save.prefs.hint = 'on'; save.prefs.speed = 'slow'; persist();
+        show(act);
+      }
       else if (act === 'title' || act === 'gsetup' || act === 'cards' || act === 'weak') show(act);
       else if (act === 'game-start') startGameFromPrefs();
       else if (act === 'quit-game') quitGame();
